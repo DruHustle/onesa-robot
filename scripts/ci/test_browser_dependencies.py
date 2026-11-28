@@ -302,6 +302,19 @@ class BrowserDependenciesTests(unittest.TestCase):
             with self.subTest(uri=uri), self.assertRaises(ValueError):
                 browser.rewrite_mirror_list(uri + " priority:1\n" + canonical)
 
+    def test_observed_same_pool_us_west_2_requires_exact_host_and_signed_canonical(self):
+        host = "us-west-2.ec2.archive.ubuntu.com"
+        regional = "http://" + host + "/ubuntu/ priority:1\n"
+        canonical = "https://archive.ubuntu.com/ubuntu/ priority:2\n"
+        self.assertEqual(browser.rewrite_mirror_list(regional + canonical), (canonical, 1))
+        source = "deb [signed-by=/keys/ubuntu.gpg] http://" + host + "/ubuntu/ noble main\n"
+        self.assertEqual(browser.rewrite_sources(source), (source.replace("http://" + host, "https://archive.ubuntu.com"), 1))
+        for text in (regional, regional.replace(host, host + ".example") + canonical,
+                     regional.replace(host, "user:password@" + host) + canonical,
+                     regional.replace(host, host + ":443") + canonical):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                browser.rewrite_mirror_list(text)
+
     def test_rejected_mirror_diagnostic_reports_only_bounded_uri_structure(self):
         private_values = ["private-user", "private-password", "private-path", "private-query", "private-fragment"]
         uri = "https://private-user:private-password@archive.ubuntu.com:443/private-path?private-query#private-fragment"
