@@ -247,7 +247,7 @@ class BrowserDependenciesTests(unittest.TestCase):
         for uri in [
             "https://" + host + ".example/ubuntu/",
             "https://subdomain." + host + "/ubuntu/",
-            "https://us-east-1.ec2.archive.ubuntu.com/ubuntu/",
+            "https://eu-west-1.ec2.archive.ubuntu.com/ubuntu/",
             "https://private-user:private-password@" + host + "/ubuntu/",
             "https://" + host + ":80/ubuntu/",
             "https://" + host + ":private-port/ubuntu/",
@@ -261,6 +261,59 @@ class BrowserDependenciesTests(unittest.TestCase):
                 browser.rewrite_mirror_list(text)
             for value in ("private-user", "private-password", "private-port", "private-path", "private-query", "private-fragment"):
                 self.assertNotIn(value, str(failure.exception))
+
+    def test_observed_us_east_1_runner_retains_signed_canonical_and_source_custody(self):
+        host = "us-east-1.ec2.archive.ubuntu.com"
+        direct = (
+            "Types: deb\nURIs: http://" + host + "/ubuntu/\n"
+            "Suites: noble noble-security\nComponents: main universe\n"
+            "Signed-By: /keys/ubuntu.gpg\n"
+        )
+        self.assertEqual(
+            browser.rewrite_sources(direct, True),
+            (direct.replace("http://" + host, "https://archive.ubuntu.com"), 1),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            apt, source = self.fixture(root)
+            source.write_text(direct.replace("http://" + host + "/ubuntu/", "mirror+file:/etc/apt/apt-mirrors.txt"))
+            before = source.read_bytes()
+            mode = source.stat().st_mode
+            mirror = apt / "apt-mirrors.txt"
+            canonical = "https://archive.ubuntu.com/ubuntu/ priority:2\n"
+            mirror.write_text("http://" + host + "/ubuntu/ priority:1\n" + canonical)
+            mirror.chmod(0o644)
+            self.assertEqual(browser.prepare(root)["mirror_URIs_updated"], 1)
+            self.assertEqual(source.read_bytes(), before)
+            self.assertEqual(source.stat().st_mode, mode)
+            self.assertEqual(mirror.read_text(), canonical)
+            self.assertEqual(mirror.stat().st_mode & 0o777, 0o644)
+            self.assertEqual(browser.prepare(root)["mirror_URIs_updated"], 0)
+        with self.assertRaisesRegex(ValueError, "signed archive transport"):
+            browser.rewrite_mirror_list("http://" + host + "/ubuntu/ priority:1\n")
+        for uri in (
+            "https://" + host + ".example/ubuntu/",
+            "https://user:password@" + host + "/ubuntu/",
+            "https://" + host + ":443/ubuntu/",
+            "https://" + host + "/unexpected/",
+            "https://" + host + "/ubuntu/?unexpected",
+            "https://" + host + "/ubuntu/#unexpected",
+        ):
+            with self.subTest(uri=uri), self.assertRaises(ValueError):
+                browser.rewrite_mirror_list(uri + " priority:1\n" + canonical)
+
+    def test_observed_same_pool_us_west_2_requires_exact_host_and_signed_canonical(self):
+        host = "us-west-2.ec2.archive.ubuntu.com"
+        regional = "http://" + host + "/ubuntu/ priority:1\n"
+        canonical = "https://archive.ubuntu.com/ubuntu/ priority:2\n"
+        self.assertEqual(browser.rewrite_mirror_list(regional + canonical), (canonical, 1))
+        source = "deb [signed-by=/keys/ubuntu.gpg] http://" + host + "/ubuntu/ noble main\n"
+        self.assertEqual(browser.rewrite_sources(source), (source.replace("http://" + host, "https://archive.ubuntu.com"), 1))
+        for text in (regional, regional.replace(host, host + ".example") + canonical,
+                     regional.replace(host, "user:password@" + host) + canonical,
+                     regional.replace(host, host + ":443") + canonical):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                browser.rewrite_mirror_list(text)
 
     def test_rejected_mirror_diagnostic_reports_only_bounded_uri_structure(self):
         private_values = ["private-user", "private-password", "private-path", "private-query", "private-fragment"]

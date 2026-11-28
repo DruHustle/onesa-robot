@@ -94,3 +94,31 @@ GO: full pinned Android/iOS builds, installed-device Stop during an in-flight
 request, fresh/signed-out sign-in and deep-link return, actual MFA approval,
 offline readback failure, role-denied mutation, session expiry and independent
 backend operator/observer acceptance on the exact release candidate.
+
+## Internal store packaging
+
+The release candidate preserves this existing native operator app and its managed
+Onesa identity, MFA, task ownership and independent Stop behavior. Package and
+callback identities remain `eu.onesa.robot` and `onesarobot://account/callback`.
+The Expo compatibility patch is pinned to 57.0.34; the existing React Native
+0.86.3, React 19.2.3 and native controller dependencies remain unchanged.
+Both projects are generated from the exact installed Expo template; generated
+`ios/` and `android/` are disposable and stay outside Git. The iOS workspace and
+scheme are `ios/OnesaRobot.xcworkspace` and `OnesaRobot`.
+
+The source configuration uses the existing reviewed Robot icon at
+`../public/brand/icons/v1/onesa-robot-180.png`; its provenance and checksum remain
+in the web product's `sources.json`. Expo prepares platform sizes during prebuild.
+Final store artwork review is separate from source generation. Android device
+backup is disabled, camera/microphone/location/storage/overlay permissions remain
+blocked, and the app does not request Face ID permission.
+
+The repository's [internal release pipeline](../../docs/MOBILE-INTERNAL-RELEASE.md)
+requires exact-main product CI and the existing native installed-client checks
+`native (ubuntu-24.04, android)` and `native (macos-26, ios)` before signing. The
+existing credential-free qualification targets the approved staging origin; signed
+internal store builds explicitly embed `https://robot.onesa.eu`. This is build
+routing, not proof that the production managed identity/backend candidate has been
+commissioned. Existing source-bound staging and owner release gates still apply.
+No new store record, certificate, key export, hosted activation or physical
+controller operation follows from this source change.
