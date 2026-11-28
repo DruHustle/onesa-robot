@@ -35,7 +35,7 @@ def rewrite_sources(text, deb822=False, mirror_files=None):
             uri = urlsplit(value)
         except ValueError:
             raise ValueError("Invalid Ubuntu mirror URI structure; no rewrite performed") from None
-        if uri.hostname not in {"azure.archive.ubuntu.com", "us-east-2.ec2.archive.ubuntu.com"}:
+        if uri.hostname not in {"azure.archive.ubuntu.com", "us-east-2.ec2.archive.ubuntu.com", "us-east-1.ec2.archive.ubuntu.com"}:
             return value
         try:
             port = uri.port
@@ -141,13 +141,14 @@ def rewrite_mirror_list(text):
                 "archive.ubuntu.com",
                 "security.ubuntu.com",
                 "us-east-2.ec2.archive.ubuntu.com",
+                "us-east-1.ec2.archive.ubuntu.com",
             }
         ):
             raise ValueError(
                 "Unexpected runner mirror-list URI: "
                 + json.dumps(mirror_uri_diagnostic(uri, line_number), sort_keys=True)
             )
-        if uri.hostname in {"azure.archive.ubuntu.com", "us-east-2.ec2.archive.ubuntu.com"}:
+        if uri.hostname in {"azure.archive.ubuntu.com", "us-east-2.ec2.archive.ubuntu.com", "us-east-1.ec2.archive.ubuntu.com"}:
             removed += 1
             continue
         if uri.hostname == "archive.ubuntu.com" and uri.scheme == "https":
