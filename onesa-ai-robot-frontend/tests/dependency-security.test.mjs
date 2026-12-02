@@ -13,7 +13,7 @@ test('installed Redocly uses only the fixed upstream matcher through its callabl
  const callable=fromRedocly('minimatch');
  const fromAdapter=createRequire(fromRedocly.resolve('minimatch'));
  assert.equal(fromRedocly('minimatch/package.json').name,'@onesa/robot-minimatch-callable');
- assert.equal(fromAdapter('minimatch-fixed/package.json').version,'11.0.1');
+ assert.equal(fromAdapter('minimatch-fixed/package.json').version,'11.0.8');
  assert.equal(callable,fromAdapter('minimatch-fixed').minimatch);
  assert.equal(callable('contracts/openapi.json','contracts/*.json'),true);
  assert.equal(callable('private/record.json','contracts/*.json'),false);
@@ -24,7 +24,7 @@ test('installed Redocly uses only the fixed upstream matcher through its callabl
  const lock=JSON.parse(await readFile(new URL('../package-lock.json',import.meta.url)));
  const upstream=JSON.parse(await readFile(new URL('../security/minimatch-callable/UPSTREAM.json',import.meta.url)));
  assert.equal(lock.packages['node_modules/minimatch-fixed'].integrity,upstream.integrity);
- const archive=await readFile(new URL('../vendor/onesa-robot-minimatch-callable-1.0.0.tgz',import.meta.url));
+ const archive=await readFile(new URL('../vendor/onesa-robot-minimatch-callable-1.0.1.tgz',import.meta.url));
  assert.equal(lock.packages['node_modules/minimatch'].integrity,'sha512-'+createHash('sha512').update(archive).digest('base64'));
 });
 
@@ -50,4 +50,13 @@ test('fixed matcher bounds adversarial glob preprocessing in an isolated process
  ],{cwd:new URL('..',import.meta.url),timeout:2000,encoding:'utf8'});
  assert.equal(result.error,undefined);
  assert.equal(result.status,0,result.stderr);
+});
+
+test('upstream escape treats leading negation and comment markers as literal text',()=>{
+ const upstream=createRequire(fromRedocly.resolve('minimatch'))('minimatch-fixed');
+ for(const literal of ['!report.json','#report.json']){
+  const pattern=upstream.escape(literal);
+  assert.equal(upstream.minimatch(literal,pattern),true);
+  assert.equal(upstream.minimatch('other.json',pattern),false);
+ }
 });
