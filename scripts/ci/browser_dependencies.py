@@ -13,6 +13,7 @@ RUNNER_REGIONAL_MIRRORS = {
     "azure.archive.ubuntu.com",
     "us-east-1.ec2.archive.ubuntu.com",
     "us-east-2.ec2.archive.ubuntu.com",
+    "us-west-2.ec2.archive.ubuntu.com",
 }
 
 NETWORK = (
