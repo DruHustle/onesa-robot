@@ -242,12 +242,31 @@ class BrowserDependenciesTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "signed archive transport"):
             browser.rewrite_mirror_list(regional)
 
+    def test_observed_east_one_mirror_preserves_canonical_tls_and_signing(self):
+        regional = "http://us-east-1.ec2.archive.ubuntu.com/ubuntu/"
+        canonical = "https://archive.ubuntu.com/ubuntu/"
+        source = "URIs: " + regional + "\nSigned-By: /keys/ubuntu.gpg\n"
+        self.assertEqual(browser.rewrite_sources(source, True), (source.replace(regional, canonical), 1))
+        self.assertEqual(
+            browser.rewrite_mirror_list(regional + " priority:1\n" + canonical + " priority:2\n"),
+            (canonical + " priority:2\n", 1),
+        )
+        with self.assertRaisesRegex(ValueError, "signed archive transport"):
+            browser.rewrite_mirror_list(regional + " priority:1\n")
+        for uri in (
+            "https://us-east-1.ec2.archive.ubuntu.com.evil.example/ubuntu/",
+            "https://user:secret@us-east-1.ec2.archive.ubuntu.com/ubuntu/",
+            "https://us-east-1.ec2.archive.ubuntu.com:443/ubuntu/",
+        ):
+            with self.assertRaises(ValueError):
+                browser.rewrite_mirror_list(uri + "\n" + canonical + "\n")
+
     def test_regional_mirror_cannot_expand_host_or_uri_authority(self):
         host = "us-east-2.ec2.archive.ubuntu.com"
         for uri in [
             "https://" + host + ".example/ubuntu/",
             "https://subdomain." + host + "/ubuntu/",
-            "https://us-east-1.ec2.archive.ubuntu.com/ubuntu/",
+            "https://us-west-1.ec2.archive.ubuntu.com/ubuntu/",
             "https://private-user:private-password@" + host + "/ubuntu/",
             "https://" + host + ":80/ubuntu/",
             "https://" + host + ":private-port/ubuntu/",
