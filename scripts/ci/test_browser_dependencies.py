@@ -242,24 +242,30 @@ class BrowserDependenciesTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "signed archive transport"):
             browser.rewrite_mirror_list(regional)
 
-    def test_observed_east_one_mirror_preserves_canonical_tls_and_signing(self):
-        regional = "http://us-east-1.ec2.archive.ubuntu.com/ubuntu/"
+    def test_observed_aws_mirrors_preserve_canonical_tls_and_signing(self):
         canonical = "https://archive.ubuntu.com/ubuntu/"
-        source = "URIs: " + regional + "\nSigned-By: /keys/ubuntu.gpg\n"
-        self.assertEqual(browser.rewrite_sources(source, True), (source.replace(regional, canonical), 1))
-        self.assertEqual(
-            browser.rewrite_mirror_list(regional + " priority:1\n" + canonical + " priority:2\n"),
-            (canonical + " priority:2\n", 1),
-        )
-        with self.assertRaisesRegex(ValueError, "signed archive transport"):
-            browser.rewrite_mirror_list(regional + " priority:1\n")
-        for uri in (
-            "https://us-east-1.ec2.archive.ubuntu.com.evil.example/ubuntu/",
-            "https://user:secret@us-east-1.ec2.archive.ubuntu.com/ubuntu/",
-            "https://us-east-1.ec2.archive.ubuntu.com:443/ubuntu/",
-        ):
-            with self.assertRaises(ValueError):
-                browser.rewrite_mirror_list(uri + "\n" + canonical + "\n")
+        for region in ("us-east-1", "us-west-2"):
+            with self.subTest(region=region):
+                hostname = f"{region}.ec2.archive.ubuntu.com"
+                regional = f"http://{hostname}/ubuntu/"
+                source = f"URIs: {regional}\nSigned-By: /keys/ubuntu.gpg\n"
+                self.assertEqual(
+                    browser.rewrite_sources(source, True),
+                    (source.replace(regional, canonical), 1),
+                )
+                self.assertEqual(
+                    browser.rewrite_mirror_list(f"{regional} priority:1\n{canonical} priority:2\n"),
+                    (f"{canonical} priority:2\n", 1),
+                )
+                with self.assertRaisesRegex(ValueError, "signed archive transport"):
+                    browser.rewrite_mirror_list(f"{regional} priority:1\n")
+                for uri in (
+                    f"https://{hostname}.evil.example/ubuntu/",
+                    f"https://user:secret@{hostname}/ubuntu/",
+                    f"https://{hostname}:443/ubuntu/",
+                ):
+                    with self.assertRaises(ValueError):
+                        browser.rewrite_mirror_list(f"{uri}\n{canonical}\n")
 
     def test_regional_mirror_cannot_expand_host_or_uri_authority(self):
         host = "us-east-2.ec2.archive.ubuntu.com"
