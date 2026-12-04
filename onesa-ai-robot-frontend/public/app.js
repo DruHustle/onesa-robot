@@ -74,7 +74,7 @@ async function startIdentity(stepUp=false){
  if(button)button.disabled=true;
  try{
   const result=await client.beginIdentity(stepUp),target=new URL(result.authorization_url);
-  if(target.origin+target.pathname!==identityEndpoint||target.username||target.password||target.hash)throw new Error('Onesa sign-in could not be verified.');
+  if(target.origin+target.pathname!==identityEndpoint||target.username||target.password||target.hash)throw new Error('Sign-in could not be verified.');
   if(!stepUp&&returnedFromRegistration)window.location.replace(target.href);
   else window.location.assign(target.href);
  }catch(error){notice(error.message);if(button)button.disabled=false;}
@@ -104,7 +104,7 @@ async function configureIdentity(){
   }
   if(window.location?.search){
    const outcome=new URLSearchParams(window.location.search).get('identity');
-   const messages={access:'Robot access is not enabled for this account. Manage your product access from your Onesa account.',unavailable:'Onesa sign-in is temporarily unavailable. Please try again.',failed:'Sign-in could not be completed. Please start again.'};
+   const messages={access:'Robot access is not enabled for this account. Manage your product access from account settings.',unavailable:'Sign-in is temporarily unavailable. Please try again.',failed:'Sign-in could not be completed. Please start again.'};
    if(messages[outcome]){notice(messages[outcome]);window.history.replaceState(null,'','/console');}
   }
  }catch{notice('Sign-in settings are temporarily unavailable. Refresh this page to try again.');}
@@ -335,7 +335,7 @@ byId('logout').addEventListener('click',()=>run(async()=>{
    window.location.assign(target);
    return;
   }
-  throw new Error('Signed out of Robot. Open your Onesa account to finish signing out of other applications.');
+  throw new Error('Signed out of Robot. Open account settings to finish signing out of other applications.');
  }
  notice(result.identity_signed_out===true?'Signed out of Onesa. Other applications will require sign-in.':'Signed out; this session cannot authorize further tasks.');
 },null));

@@ -150,7 +150,7 @@ test('an unavailable global logout reports local sign-out honestly',async({page}
   await page.goto(fixture.server.origin+'/console');
   await page.getByRole('button',{name:'Sign out of Onesa',exact:true}).click();
   await expect(page.locator('#operator')).toBeHidden();
-  await expect(page.locator('#notice')).toContainText('Signed out of Robot. Open your Onesa account');
+  await expect(page.locator('#notice')).toContainText('Signed out of Robot. Open account settings');
   await expect(page.getByRole('button',{name:'Sign in',exact:true})).toBeVisible();
  }finally{await fixture.server.close();}
 });
@@ -170,7 +170,7 @@ for(const host of ['auth.onesa.eu','external.example.test'])test(`browser sign-o
    await expect(page.getByRole('heading',{name:'Managed sign-out fixture'})).toBeVisible();
    expect(navigated).toBe(true);
   }else{
-   await expect(page.locator('#notice')).toContainText('Signed out of Robot. Open your Onesa account');
+   await expect(page.locator('#notice')).toContainText('Signed out of Robot. Open account settings');
    expect(navigated).toBe(false);
   }
   expect(fixture.writes.find(({path})=>path==='/api/v1/auth/logout')?.body).toEqual({browser:true});
@@ -187,7 +187,7 @@ test('missing product access has a clear recovery route and removes callback sta
  }finally{await fixture.server.close();}
 });
 
-for (const [tier, linkName] of [["user", "Create account"], ["admin", "Request administrator access"]]) {
+for (const [tier, linkName] of [["user", "Sign up"], ["admin", "Request administrator access"]]) {
   test(`${tier} registration returns to Robot and starts a new product sign-in`, async ({ page }) => {
     const fixture = await identityFixture(page, { signedIn: false });
     try {
