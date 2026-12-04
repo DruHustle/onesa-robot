@@ -20,7 +20,7 @@
     "typescript": "5.9.3",
     "@types/node": "26.6.5",
     "openapi-typescript": "7.13.0",
-    "minimatch": "file:vendor/onesa-robot-minimatch-callable-1.0.0.tgz",
+    "minimatch": "file:vendor/onesa-robot-minimatch-callable-1.0.1.tgz",
     "three": "0.186.1"
   },
   "overrides": {
