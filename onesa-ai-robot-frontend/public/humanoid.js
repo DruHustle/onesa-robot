@@ -113,7 +113,8 @@ async function refresh(force=false) {
     supervising=Boolean(value.pending||value.owns_active);
     if(!supervising)haltRequired=false;
     draw(value.positions);review(value.pending);
-    $('humanoid-state').textContent=haltRequired?'Stop acknowledgement is unavailable; heartbeat paused. Use Stop and verify the result.':value.connection==='simulator_fault'?'Simulated actuator fault · process recovery required':value.stopped?'Stopped · confirm a reset above before proposing motion':value.active_command?'Coordinated motion running · simulated actuators':value.pending?'Proposal ready for review · expires after 15 seconds':value.history.at(-1)?`${value.history.at(-1).state} · ${label(value.history.at(-1).reason)}`:'33 simulated actuators ready';
+    const faultStatus = value.stopped ? 'Stopped · Simulated actuator fault · process recovery required' : 'Simulated actuator fault · process recovery required';
+    $('humanoid-state').textContent=haltRequired?'Stop acknowledgement is unavailable; heartbeat paused. Use Stop and verify the result.':value.connection==='simulator_fault'?faultStatus:value.stopped?'Stopped · confirm a reset above before proposing motion':value.active_command?'Coordinated motion running · simulated actuators':value.pending?'Proposal ready for review · expires after 15 seconds':value.history.at(-1)?`${value.history.at(-1).state} · ${label(value.history.at(-1).reason)}`:'33 simulated actuators ready';
     controls();
   } catch(error) {
     if(current!==epoch)return;
