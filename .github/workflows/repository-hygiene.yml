@@ -18,13 +18,13 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   publication-hygiene:
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     steps:
     - name: Verify GitHub-hosted execution and actual visibility
       env:
         GH_TOKEN: ${{ github.token }}
         EXPECTED_PRIVATE: ${{ github.event.repository.private }}
-      run: '[ "$RUNNER_ENVIRONMENT" = self-hosted ] || test "$RUNNER_ENVIRONMENT" = github-hosted
+      run: 'test "$RUNNER_ENVIRONMENT" = github-hosted
 
         actual=$(gh api "repos/$GITHUB_REPOSITORY" --jq ''.private'')
 
@@ -41,5 +41,5 @@ jobs:
     - run: python3 scripts/check_repository_docs.py
     - run: python3 -m unittest discover -s scripts -p test_repository_docs.py
     - run: python scripts/repository_hygiene.py --history
-    if: ${{ always() && (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true' || vars.ONESA_LINUX_RUNNER != '') && (always() && true) }}
+    if: ${{ always() && (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && (always() && true) }}
     timeout-minutes: 45
