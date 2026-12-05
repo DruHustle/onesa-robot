@@ -32,7 +32,7 @@ jobs:
             platform: android
           - os: macos-26
             platform: ios
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ fromJSON(startsWith(matrix.os, 'macos') && (!github.event.pull_request.head.repo.fork && vars.ONESA_MAC_RUNNER || format('"{0}"', matrix.os)) || (!github.event.pull_request.head.repo.fork && vars.ONESA_ANDROID_RUNNER || format('"{0}"', matrix.os))) }}
     timeout-minutes: 55
     env:
       CI: '1'
