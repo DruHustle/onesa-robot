@@ -231,10 +231,33 @@ def test_callback_is_browser_bound_and_exact(environment, failure):
         for key, value in app.state.sim.identity_flows.items():
             app.state.sim.identity_flows[key] = replace(value, expires=time.time() - 1)
     if failure == "provider_error":
-        query.append(("error", "access_denied"))
+        query.append(("error", "server_error"))
     response = client.get("/api/v1/auth/identity/callback", params=query, follow_redirects=False)
     assert response.headers["location"] == "/console?identity=failed"
     assert not issuer.exchanges
+    assert client.get("/api/v1/auth/me").status_code == 401
+
+
+@pytest.mark.parametrize("bound", [True, False])
+def test_provider_access_refusal_reports_access_without_exchange(environment, bound):
+    app, client, issuer, _ = environment
+    state = start(client)["state"][0]
+    if not bound:
+        client.cookies.set("robot_identity", "wrong", path="/api/v1/auth/identity")
+    response = client.get(
+        "/api/v1/auth/identity/callback",
+        params=[
+            ("error", "access_denied"),
+            ("error_description", "Onesa access is unavailable for this application."),
+            ("state", state),
+        ],
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    expected = "/console?identity=access" if bound else "/console?identity=failed"
+    assert response.headers["location"] == expected
+    assert not issuer.exchanges
+    assert bool(app.state.sim.identity_flows) is not bound
     assert client.get("/api/v1/auth/me").status_code == 401
 
 

@@ -1549,15 +1549,22 @@ def create_app(
             raise HTTPException(404, "Onesa sign-in is not configured")
         sim = state(request)
         flow = sim.identity_flows.get(token_hash(state_value))
-        if (
-            flow is None
-            or flow.expires <= time.time()
-            or not secrets.compare_digest(
+        bound = (
+            flow is not None
+            and flow.expires > time.time()
+            and secrets.compare_digest(
                 flow.browser_hash, token_hash(request.cookies.get("robot_identity", ""))
             )
-            or request.query_params.get("iss", identity_config.issuer) != identity_config.issuer
-            or "error" in request.query_params
-        ):
+            and request.query_params.get("iss", identity_config.issuer) == identity_config.issuer
+        )
+        if bound and request.query_params.get("error") == "access_denied":
+            # The provider refused this application for the account (no Robot
+            # grant or an unverified email). Consume the transaction and show
+            # the fixed access outcome instead of a retry that repeats the refusal.
+            del sim.identity_flows[token_hash(state_value)]
+            response.headers["location"] = "/console?identity=access"
+            return response
+        if not bound or "error" in request.query_params:
             response.headers["location"] = "/console?identity=failed"
             return response
         del sim.identity_flows[token_hash(state_value)]

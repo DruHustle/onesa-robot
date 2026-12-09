@@ -87,6 +87,31 @@ test('identity operations require explicit review without sharing a password',as
  }finally{await fixture.server.close();}
 });
 
+test('viewer sees read-only guidance without an unavailable reset',async({page})=>{
+ const fixture=await identityFixture(page,{signedIn:true,role:'viewer'});
+ try{
+  await page.goto(fixture.server.origin+'/console');
+  await expect(page.locator('#onesa-session-role')).toContainText('Viewer · read only');
+  await expect(page.locator('#next-step')).toHaveText('Stopped. Your account can view Robot; an operator resets the simulation.');
+  await expect(page.locator('#reset-form')).toBeHidden();
+  await expect(page.getByRole('button',{name:'Stop simulation'})).toBeVisible();
+  expect(fixture.writes.filter(value=>value.path==='/api/v1/reset')).toEqual([]);
+ }finally{await fixture.server.close();}
+});
+
+test('an expired Onesa session explains that sign-in is needed again',async({page})=>{
+ const fixture=await identityFixture(page,{signedIn:true});
+ try{
+  await page.goto(fixture.server.origin+'/console');
+  await expect(page.locator('#onesa-session-role')).toContainText('Robot operator');
+  await page.route('**/api/v1/status',route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({detail:'Sign in required'})}));
+  await expect(page.locator('#notice')).toHaveText('Your Robot session ended for security. Sign in again to continue.',{timeout:15000});
+  await expect(page.locator('#operator')).toBeHidden();
+  await expect(page.getByRole('button',{name:'Sign in',exact:true})).toBeVisible();
+  await expect(page.locator('#console-description')).toHaveText('Sign in once with Onesa. Your approved Robot access is ready here.');
+ }finally{await fixture.server.close();}
+});
+
 test('stale identity offers MFA confirmation without replaying an operation',async({page})=>{
  const fixture=await identityFixture(page,{signedIn:true,fresh:false});
  try{
@@ -181,7 +206,7 @@ test('missing product access has a clear recovery route and removes callback sta
  const fixture=await identityFixture(page);
  try{
   await page.goto(fixture.server.origin+'/console?identity=access');
-  await expect(page.locator('#notice')).toContainText('Robot access is not enabled');
+  await expect(page.locator('#notice')).toContainText('Your Onesa account cannot use Robot yet');
   await expect(page.getByRole('link',{name:'Manage your account and product access'})).toBeVisible();
   await expect(page).toHaveURL(fixture.server.origin+'/console');
  }finally{await fixture.server.close();}
