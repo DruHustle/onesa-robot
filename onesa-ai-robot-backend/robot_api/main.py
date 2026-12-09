@@ -1556,8 +1556,17 @@ def create_app(
                 flow.browser_hash, token_hash(request.cookies.get("robot_identity", ""))
             )
             or request.query_params.get("iss", identity_config.issuer) != identity_config.issuer
-            or "error" in request.query_params
         ):
+            response.headers["location"] = "/console?identity=failed"
+            return response
+        if request.query_params.get("error") == "access_denied":
+            # The provider refused this application for the account (no Robot
+            # grant or an unverified email). Consume the transaction and show
+            # the fixed access outcome instead of a retry that repeats the refusal.
+            del sim.identity_flows[token_hash(state_value)]
+            response.headers["location"] = "/console?identity=access"
+            return response
+        if "error" in request.query_params:
             response.headers["location"] = "/console?identity=failed"
             return response
         del sim.identity_flows[token_hash(state_value)]
