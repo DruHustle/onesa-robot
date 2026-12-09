@@ -1,6 +1,6 @@
 # Engineering changelog
 
-## 2026-12-09 — Managed sign-in readiness — unreleased
+## 2026-12-09 — Managed sign-in readiness — released 2026-12-09
 
 An Auth0 `access_denied` callback (no Robot grant or an unverified email) now
 consumes the bound sign-in transaction and returns `/console?identity=access`,
@@ -13,6 +13,15 @@ instead of a bare "Sign in required" with legacy operator wording. The joint for
 and development privacy page describe Onesa account sign-in, the local VM history
 store and the Backblaze B2 recovery copies instead of passwords, Turso and Neon.
 Dev is reconciled with main's CI runner and mirror fixes.
+
+Released from main `711e931` (#265 → #266 → #267, exact-main CI green). The
+Oracle VM production API runs that commit with managed Onesa sign-in enabled
+on the existing Robot & Drone client; the Vercel production frontend is a Git
+deployment of the same commit. The previous API image is kept for rollback, and
+an online database backup was taken first. Live checks passed: health, readiness
+(simulation, no physical actuation), identity configuration, cross-origin
+refusal, sign-in start, and a browser click-through to Universal Login. No
+signed-in session was exercised.
 
 ## 2026-11-11 — Bench feedback and operator supervision — unreleased
 
