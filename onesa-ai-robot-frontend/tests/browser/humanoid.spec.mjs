@@ -207,6 +207,7 @@ test('a reported actuator fault locks proposal review and keeps Stop available',
  await expect(page.locator('#humanoid-neutral')).toBeDisabled();
  await page.locator('#humanoid-stop').click();
  await expect.poll(()=>state.stops).toBe(1);
- await expect(page.locator('#humanoid-state')).toContainText(/Stop could not be verified|Stop acknowledgement is unavailable/);
+ await expect(page.locator('#humanoid-state')).toContainText('Stopped · Simulated actuator fault · process recovery required');
+ await expect(page.locator('#humanoid-neutral')).toBeDisabled();
  expect(state.pending).toBeNull();
 });

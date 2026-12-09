@@ -79,8 +79,13 @@ function render() {
     const {renderer, camera, scene} = graphics;
     const width = stage.clientWidth, height = stage.clientHeight;
     if (width < 1 || height < 1) return;
-    renderer.setSize(width, height, false);
-    camera.aspect = width / height; camera.updateProjectionMatrix();
+    // Avoid rewriting the canvas backing store on every orbit or observer delivery.
+    // The stage owns layout; only a new measured size changes the drawing buffer.
+    if (graphics.renderWidth !== width || graphics.renderHeight !== height) {
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height; camera.updateProjectionMatrix();
+      graphics.renderWidth = width; graphics.renderHeight = height;
+    }
     scene.background.set(dark.matches ? '#10232b' : '#edf4f5');
     try { renderer.render(scene, camera); }
     catch { fallback('3D graphics are unavailable. The rendered model preview remains available.'); }
