@@ -38,12 +38,12 @@ for(const width of [390,768,1280])test(`one-account sign-in is accessible at ${w
  const fixture=await identityFixture(page);
  try{
   await page.setViewportSize({width,height:850});await page.goto(fixture.server.origin+'/console');
-  await expect(page.getByRole('button',{name:'Continue with Onesa',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Sign in',exact:true})).toBeVisible();
   await expect(page.locator('#login-form')).toBeHidden();
   await expect(page.getByRole('link',{name:'Manage your account and product access'})).toHaveAttribute('href','https://account.example.test/account');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await page.getByRole('button',{name:'Continue with Onesa',exact:true}).focus();
-  await expect(page.getByRole('button',{name:'Continue with Onesa',exact:true})).toBeFocused();
+  await page.getByRole('button',{name:'Sign in',exact:true}).focus();
+  await expect(page.getByRole('button',{name:'Sign in',exact:true})).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading',{name:'Onesa account sign-in'})).toBeVisible();
   expect(fixture.writes).toEqual([{path:'/api/v1/auth/identity/start',body:{step_up:false}}]);
@@ -84,6 +84,31 @@ test('identity operations require explicit review without sharing a password',as
   await page.getByLabel('I reviewed the stopped state and confirm this reset.').check();
   await page.locator('#reset-submit').click();
   await expect.poll(()=>fixture.writes.filter(value=>value.path==='/api/v1/reset')).toEqual([{path:'/api/v1/reset',body:{confirmed:true}}]);
+ }finally{await fixture.server.close();}
+});
+
+test('viewer sees read-only guidance without an unavailable reset',async({page})=>{
+ const fixture=await identityFixture(page,{signedIn:true,role:'viewer'});
+ try{
+  await page.goto(fixture.server.origin+'/console');
+  await expect(page.locator('#onesa-session-role')).toContainText('Viewer · read only');
+  await expect(page.locator('#next-step')).toHaveText('Stopped. Your account can view Robot; an operator resets the simulation.');
+  await expect(page.locator('#reset-form')).toBeHidden();
+  await expect(page.getByRole('button',{name:'Stop simulation'})).toBeVisible();
+  expect(fixture.writes.filter(value=>value.path==='/api/v1/reset')).toEqual([]);
+ }finally{await fixture.server.close();}
+});
+
+test('an expired Onesa session explains that sign-in is needed again',async({page})=>{
+ const fixture=await identityFixture(page,{signedIn:true});
+ try{
+  await page.goto(fixture.server.origin+'/console');
+  await expect(page.locator('#onesa-session-role')).toContainText('Robot operator');
+  await page.route('**/api/v1/status',route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({detail:'Sign in required'})}));
+  await expect(page.locator('#notice')).toHaveText('Your Robot session ended for security. Sign in again to continue.',{timeout:15000});
+  await expect(page.locator('#operator')).toBeHidden();
+  await expect(page.getByRole('button',{name:'Sign in',exact:true})).toBeVisible();
+  await expect(page.locator('#console-description')).toHaveText('Sign in once with Onesa. Your approved Robot access is ready here.');
  }finally{await fixture.server.close();}
 });
 
@@ -150,8 +175,8 @@ test('an unavailable global logout reports local sign-out honestly',async({page}
   await page.goto(fixture.server.origin+'/console');
   await page.getByRole('button',{name:'Sign out of Onesa',exact:true}).click();
   await expect(page.locator('#operator')).toBeHidden();
-  await expect(page.locator('#notice')).toContainText('Signed out of Robot. Open your Onesa account');
-  await expect(page.getByRole('button',{name:'Continue with Onesa',exact:true})).toBeVisible();
+  await expect(page.locator('#notice')).toContainText('Signed out of Robot. Open account settings');
+  await expect(page.getByRole('button',{name:'Sign in',exact:true})).toBeVisible();
  }finally{await fixture.server.close();}
 });
 
@@ -170,7 +195,7 @@ for(const host of ['auth.onesa.eu','external.example.test'])test(`browser sign-o
    await expect(page.getByRole('heading',{name:'Managed sign-out fixture'})).toBeVisible();
    expect(navigated).toBe(true);
   }else{
-   await expect(page.locator('#notice')).toContainText('Signed out of Robot. Open your Onesa account');
+   await expect(page.locator('#notice')).toContainText('Signed out of Robot. Open account settings');
    expect(navigated).toBe(false);
   }
   expect(fixture.writes.find(({path})=>path==='/api/v1/auth/logout')?.body).toEqual({browser:true});
@@ -181,13 +206,13 @@ test('missing product access has a clear recovery route and removes callback sta
  const fixture=await identityFixture(page);
  try{
   await page.goto(fixture.server.origin+'/console?identity=access');
-  await expect(page.locator('#notice')).toContainText('Robot access is not enabled');
+  await expect(page.locator('#notice')).toContainText('Your Onesa account cannot use Robot yet');
   await expect(page.getByRole('link',{name:'Manage your account and product access'})).toBeVisible();
   await expect(page).toHaveURL(fixture.server.origin+'/console');
  }finally{await fixture.server.close();}
 });
 
-for (const [tier, linkName] of [["user", "Create an Onesa account"], ["admin", "Request administrator access"]]) {
+for (const [tier, linkName] of [["user", "Sign up"], ["admin", "Request administrator access"]]) {
   test(`${tier} registration returns to Robot and starts a new product sign-in`, async ({ page }) => {
     const fixture = await identityFixture(page, { signedIn: false });
     try {

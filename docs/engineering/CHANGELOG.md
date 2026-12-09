@@ -1,5 +1,19 @@
 # Engineering changelog
 
+## 2026-12-09 — Managed sign-in readiness — unreleased
+
+An Auth0 `access_denied` callback (no Robot grant or an unverified email) now
+consumes the bound sign-in transaction and returns `/console?identity=access`,
+which explains how to get Robot access instead of offering a retry that repeats
+the refusal. Unbound or other provider errors still return the fixed failure
+outcome without a token exchange. Viewer accounts no longer see the reset form
+or a reset prompt they cannot complete; Stop remains available. When the
+five-minute Onesa-bound session ends, the console says so and offers sign-in
+instead of a bare "Sign in required" with legacy operator wording. The joint form
+and development privacy page describe Onesa account sign-in, the local VM history
+store and the Backblaze B2 recovery copies instead of passwords, Turso and Neon.
+Dev is reconciled with main's CI runner and mirror fixes.
+
 ## 2026-11-11 — Bench feedback and operator supervision — unreleased
 
 Add a read-only ROS 2 JointState bench observer and an offline rosbag2 checker.

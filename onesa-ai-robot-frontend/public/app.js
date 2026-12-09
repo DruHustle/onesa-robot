@@ -29,7 +29,7 @@ function setObservationReady(ready){
  }
 }
 let administrator=false,permissionRevision=null,permissionRead=null,lastPermissionRead=0;
-function operatorNextStep(status,proposal){if(!status||typeof status.stopped!=='boolean'||!(status.active_task===null||typeof status.active_task==='string'))return 'Waiting for a current simulator observation. Stop remains available.';if(status.stopped)return identitySession?'Stopped. Confirm your identity and review the reset; no previous task resumes.':'Stopped. Confirm your password to reset; no previous task resumes.';if(status.active_task)return 'Simulation running. Monitor the result or use Stop simulation.';if(proposal)return 'Review the proposed target and duration, then confirm within 15 seconds or cancel.';return 'Ready. Set a target and duration, then create a proposal.';}
+function operatorNextStep(status,proposal){if(!status||typeof status.stopped!=='boolean'||!(status.active_task===null||typeof status.active_task==='string'))return 'Waiting for a current simulator observation. Stop remains available.';if(!canOperate)return status.stopped?'Stopped. Your account can view Robot; an operator resets the simulation.':'Read-only access. Ask an administrator for operator access to run inspections.';if(status.stopped)return identitySession?identityConfirmationExpires>Date.now()/1000?'Stopped. Review and confirm the reset; no previous task resumes.':'Stopped. Confirm your identity and review the reset; no previous task resumes.':'Stopped. Confirm your password to reset; no previous task resumes.';if(status.active_task)return 'Simulation running. Monitor the result or use Stop simulation.';if(proposal)return 'Review the proposed target and duration, then confirm within 15 seconds or cancel.';return 'Ready. Set a target and duration, then create a proposal.';}
 const notice = text => { byId('notice').textContent = text; };
 const inspector=createInspection(client,{run,notice});
 
@@ -37,8 +37,10 @@ function sessionPresentation(authenticated){
  document.body?.setAttribute('data-session',authenticated?'authenticated':'signed-out');
  const heading=byId('console-title'),description=byId('console-description');
  if(heading)heading.textContent=authenticated?'Industrial inspection':'Operator Console';
- if(description)description.textContent=authenticated?'Plan, supervise and review a synthetic pump inspection. No physical device is connected.':'Use your approved operator account to access development simulation.';
+ if(description)description.textContent=authenticated?'Plan, supervise and review a synthetic pump inspection. No physical device is connected.':identityEnabled?'Sign in once with Onesa. Your approved Robot access is ready here.':'Use your approved operator account to access development simulation.';
 }
+const sessionEndedMessage='Your Robot session ended for security. Sign in again to continue.';
+function sessionEnded(error){const ended=identityEnabled&&Boolean(csrf);signedOut();return ended?sessionEndedMessage:error?.message;}
 function signedOut({preserveInitialSignIn=false}={}) {setIdentitySession({});inspector.reset();fastPoll=false;lastIdlePoll=0;sessionPresentation(false);simulatorStopped=true;setObservationReady(false);generation++; clearInterval(timer);csrf='';client.csrf='';proposalId='';setAdministrator({});byId('operator').hidden=true;byId('login-form').hidden=identityEnabled||!localSimulator;if(byId('onesa-sign-in'))byId('onesa-sign-in').hidden=!(identityEnabled||!localSimulator);byId('approval-form').hidden=true;byId('history').replaceChildren();for(const field of document.querySelectorAll('input[type="password"]'))if(!preserveInitialSignIn||field.id!=='password')field.value=''; }
 function setIdentitySession(session){
  identitySession=session.authentication_method==='onesa';canOperate=session.role!=='viewer';
@@ -74,7 +76,7 @@ async function startIdentity(stepUp=false){
  if(button)button.disabled=true;
  try{
   const result=await client.beginIdentity(stepUp),target=new URL(result.authorization_url);
-  if(target.origin+target.pathname!==identityEndpoint||target.username||target.password||target.hash)throw new Error('Onesa sign-in could not be verified.');
+  if(target.origin+target.pathname!==identityEndpoint||target.username||target.password||target.hash)throw new Error('Sign-in could not be verified.');
   if(!stepUp&&returnedFromRegistration)window.location.replace(target.href);
   else window.location.assign(target.href);
  }catch(error){notice(error.message);if(button)button.disabled=false;}
@@ -104,7 +106,7 @@ async function configureIdentity(){
   }
   if(window.location?.search){
    const outcome=new URLSearchParams(window.location.search).get('identity');
-   const messages={access:'Robot access is not enabled for this account. Manage your product access from your Onesa account.',unavailable:'Onesa sign-in is temporarily unavailable. Please try again.',failed:'Sign-in could not be completed. Please start again.'};
+   const messages={access:'Your Onesa account cannot use Robot yet. Verify your email, or request Robot access from account settings.',unavailable:'Sign-in is temporarily unavailable. Please try again.',failed:'Sign-in could not be completed. Please start again.'};
    if(messages[outcome]){notice(messages[outcome]);window.history.replaceState(null,'','/console');}
   }
  }catch{notice('Sign-in settings are temporarily unavailable. Refresh this page to try again.');}
@@ -161,7 +163,7 @@ async function readPhysicalPermission() {
  }catch(error){
   if(permissionRead!==owner)return;
   clearPhysicalPermission();
-  if(error.status===401)signedOut();
+  if(error.status===401){const message=sessionEnded();if(message)notice(message);}
  }finally{
   if(permissionRead===owner)permissionRead=null;
  }
@@ -228,7 +230,7 @@ async function refresh(force=true) {
     fastPoll=Boolean(status.active_task)||Boolean(proposalId)||inspector.hasPending();
     byId('next-step').textContent=status.stopped?operatorNextStep(status,proposalId):status.active_task?'Simulation running. Monitor the inspection below or use Stop simulation.':proposalId?operatorNextStep(status,proposalId):inspector.guidance?.(status)||'Ready. Choose an inspection scenario, review its plan, then approve.';
     byId('connection').textContent='Connected to software simulator';
-    byId('reset-form').hidden=!status.stopped;
+    byId('reset-form').hidden=!status.stopped||!canOperate;
     byId('stop-state').textContent=status.stopped?identitySession?'Stopped — identity-confirmed reset required':'Stopped — password-confirmed reset required':'Ready for a simulation proposal';
     byId('position').textContent=Number(status.position_radians).toFixed(4);
     byId('active').textContent=status.active_task || 'None';
@@ -241,7 +243,7 @@ async function refresh(force=true) {
     simulatorStopped=status.stopped;
     setObservationReady(true);
     void inspector.refresh(status);
-  } catch(error) {if(current!==generation) return;if(error.status===401){signedOut();notice(error.message);return;}if(revision!==observationRevision)return;setObservationReady(false);byId('reset-form').hidden=false;inspector.stale();byId('stop-state').textContent='Unavailable — current observation could not be verified';byId('connection').textContent='Disconnected — telemetry is stale; the gateway watchdog stops running simulation tasks.';byId('position').textContent='Stale · latest response unavailable';byId('next-step').textContent=operatorNextStep(null,'');notice(error.message);}
+  } catch(error) {if(current!==generation) return;if(error.status===401){notice(sessionEnded(error));return;}if(revision!==observationRevision)return;setObservationReady(false);byId('reset-form').hidden=!canOperate;inspector.stale();byId('stop-state').textContent='Unavailable — current observation could not be verified';byId('connection').textContent='Disconnected — telemetry is stale; the gateway watchdog stops running simulation tasks.';byId('position').textContent='Stale · latest response unavailable';byId('next-step').textContent=operatorNextStep(null,'');notice(error.message);}
   finally {await Promise.allSettled(observations);if(polling===owner)polling=null;owner.finish();}
 }
 const unavailableSignIn='Simulator is unavailable. Your sign-in entries are retained. Wait a moment, then select Sign in again.';
@@ -279,7 +281,7 @@ async function run(action, success, form=null,expectedGeneration=null) {
   const controls=form?[...form.querySelectorAll('button[type="submit"]')]:[];
   if(form){busyForms.add(form);form.setAttribute('aria-busy','true');controls.forEach(control=>control.disabled=true);}
   try {await action();if(suspended||expectedGeneration!==null&&expectedGeneration!==generation)return;observationRevision++;setObservationReady(false);inspector.stale();if(success)notice(success);await refresh();}
-  catch(error){if(suspended||expectedGeneration!==null&&expectedGeneration!==generation)return;if(error.status===401) signedOut();if(client.supervisionPaused){setObservationReady(false);inspector.stale();byId('stop-state').textContent='Unavailable — Stop state not verified; supervision heartbeat paused.';}notice(form?.id==='login-form'&&([502,503,504].includes(error.status)||['AbortError','TimeoutError','TypeError'].includes(error.name))?unavailableSignIn:error.message);}
+  catch(error){if(suspended||expectedGeneration!==null&&expectedGeneration!==generation)return;const ended=error.status===401?sessionEnded(error):null;if(client.supervisionPaused){setObservationReady(false);inspector.stale();byId('stop-state').textContent='Unavailable — Stop state not verified; supervision heartbeat paused.';}notice(form?.id==='login-form'&&([502,503,504].includes(error.status)||['AbortError','TimeoutError','TypeError'].includes(error.name))?unavailableSignIn:ended||error.message);}
   finally{if(form){busyForms.delete(form);form.removeAttribute('aria-busy');controls.forEach(control=>control.disabled=observationForms.some(([id])=>id===form.id)&&!observationReady);if(form.id==='physical-permission-form')updatePermissionControls();}}
 }
 byId('login-form').addEventListener('submit',event=>{
@@ -335,7 +337,7 @@ byId('logout').addEventListener('click',()=>run(async()=>{
    window.location.assign(target);
    return;
   }
-  throw new Error('Signed out of Robot. Open your Onesa account to finish signing out of other applications.');
+  throw new Error('Signed out of Robot. Open account settings to finish signing out of other applications.');
  }
  notice(result.identity_signed_out===true?'Signed out of Onesa. Other applications will require sign-in.':'Signed out; this session cannot authorize further tasks.');
 },null));

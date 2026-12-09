@@ -62,12 +62,23 @@ test('automatic local references preserve source, controls, keyboard and system 
   }
   expect(fixtureState.models.length).toBeGreaterThanOrEqual(3);
   expect(fixtureState.mutations).toEqual([]); expect(fixtureState.errors).toEqual([]);
-  await page.setViewportSize({width:320,height:860});
-  await page.locator('#nvidia-library').scrollIntoViewIfNeeded();
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // Resize the same live reference repeatedly, including the tablet width that
+  // exposed WebKit's ResizeObserver delivery loop. The preview/canvas must not
+  // determine the stage's layout, overflow the viewport, or emit page errors.
+  for (const width of [768,320,768,320]) {
+    await page.setViewportSize({width,height:860});
+    await page.locator('#nvidia-library').scrollIntoViewIfNeeded();
+    await expect.poll(() => page.locator('#nvidia-stage').evaluate(stage => {
+      const surface = stage.querySelector('canvas') || stage.querySelector('img');
+      const a = stage.getBoundingClientRect(), b = surface.getBoundingClientRect();
+      return a.width > 0 && a.height > 0 && Math.abs(a.width-b.width) < 1
+        && Math.abs(a.height-b.height) < 1 && document.documentElement.scrollWidth <= innerWidth;
+    })).toBe(true);
+  }
   expect((await new AxeBuilder({page}).include('#nvidia-library').withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
   await page.emulateMedia({colorScheme:'dark'});
   expect((await new AxeBuilder({page}).include('#nvidia-library').withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+  expect(fixtureState.errors).toEqual([]);
 });
 
 test('failed and corrupted downloads retain a visible preview and explicit retry', async ({page}) => {

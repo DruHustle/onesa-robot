@@ -12,10 +12,10 @@
     "test": "node --test *.test.mjs"
   },
   "dependencies": {
-    "expo": "57.0.31",
-    "expo-web-browser": "57.0.3",
+    "expo": "57.0.34",
     "expo-crypto": "57.0.4",
     "expo-secure-store": "57.0.4",
+    "expo-web-browser": "57.0.3",
     "react": "19.2.3",
     "react-native": "0.86.3",
     "react-native-safe-area-context": "5.7.0"

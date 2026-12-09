@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "repository": "DruHustle/onesa-robot",
+  "mobilePath": "onesa-ai-robot-frontend/mobile",
+  "framework": "expo",
+  "appId": "eu.onesa.robot",
+  "scheme": "OnesaRobot",
+  "xcodeKind": "workspace",
+  "xcodeContainer": "ios/OnesaRobot.xcworkspace",
+  "generatedNative": true,
+  "requiredChecks": [
+    "backend",
+    "changes",
+    "ci-summary",
+    "containers (backend)",
+    "containers (frontend)",
+    "frontend",
+    "pipeline-security / workflow-security",
+    "publication-hygiene",
+    "ros-contracts",
+    "native (ubuntu-24.04, android)",
+    "native (macos-26, ios)"
+  ]
+}
