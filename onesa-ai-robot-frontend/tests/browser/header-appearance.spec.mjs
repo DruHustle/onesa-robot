@@ -17,7 +17,8 @@ test('header contrast follows system preference without changing sign-in entries
    const canvas=mode==='light'?'rgb(255, 255, 255)':'rgb(11, 21, 35)';
    await expect(page.locator('body')).toHaveCSS('color',text);
    await expect(page.locator('header')).toHaveCSS('background-color',canvas);
-   for(const target of ['header .wordmark','header .wordmark span','header nav a[href="/"]'])await expect(page.locator(target)).toHaveCSS('color',text);
+   for(const target of ['header .onesa-lockup-word','header nav a[href="/"]'])await expect(page.locator(target)).toHaveCSS('color',text);
+   await expect(page.locator('header .onesa-lockup-product')).toHaveCSS('color',mode==='light'?'rgb(15, 118, 110)':'rgb(167, 243, 230)');
    await expect(page.locator('#name')).toHaveValue('synthetic-appearance-only');
    await expect(page.locator('#password')).toHaveValue('synthetic-not-an-account-password');
    await expect(page.locator('#password')).toBeFocused();
