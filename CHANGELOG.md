@@ -4,6 +4,15 @@
 
 - The hosted console sends account creation and sign-in to Company Portal and refuses local operator passwords. Loopback simulations retain their operator fixture.
 
+## 2026-12-11
+
+- Mistyped or old Robot addresses show a "Page not found" page that links back
+  to Robot and the operator console. The console says why planning is
+  unavailable, counts down the 15-second approval window, and explains in plain
+  words why a run was interrupted. Reports mark the abnormal reading, and the
+  run list shows scenario names and the selected run. The public header no
+  longer wraps on phones.
+
 ## 2026-12-09
 
 - Production sign-in uses the shared Onesa account at auth.onesa.eu. Accounts
