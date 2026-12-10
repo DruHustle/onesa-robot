@@ -1,6 +1,26 @@
 # Engineering changelog
 
-## 2026-12-09 — Managed sign-in readiness — unreleased
+## 2026-12-10 — Inspection workflow clarity — unreleased
+
+Unknown paths return a script-free Robot "page not found" page with status 404
+from the Node proxy and the Vercel adapter, linking back to the product and the
+console. A disabled "Generate inspection plan" button now says why (stale
+observation, read-only access, stopped simulator, running simulation, MFA needed
+or catalogue loading), and the reset form explains that the simulator starts
+stopped and earlier tasks never resume. The approval form shows the 15-second
+approval window with a countdown. An interrupted or failed inspection names its
+recorded reason in plain language (for example "the 15-second approval window
+closed before approval, so nothing ran") instead of asking for a reset. The
+readings table adds a Result column that marks readings with findings, metric
+names are capitalised, and the run list shows the scenario title, "1 finding"
+and the selected run. The console status bar stays visible while scrolling, Sign
+out is styled as a secondary action next to Stop, the sign-in card leads with one
+Sign in button, and the NVIDIA asset library follows the inspection workflow.
+On the public pages the header keeps 44-pixel link targets and hides the
+documentation link below 800 pixels so the header no longer wraps. API
+contracts, stored data and sign-in are unchanged.
+
+## 2026-12-09 — Managed sign-in readiness — released 2026-12-09
 
 An Auth0 `access_denied` callback (no Robot grant or an unverified email) now
 consumes the bound sign-in transaction and returns `/console?identity=access`,
@@ -13,6 +33,15 @@ instead of a bare "Sign in required" with legacy operator wording. The joint for
 and development privacy page describe Onesa account sign-in, the local VM history
 store and the Backblaze B2 recovery copies instead of passwords, Turso and Neon.
 Dev is reconciled with main's CI runner and mirror fixes.
+
+Released from main `711e931` (#265 → #266 → #267, exact-main CI green). The
+Oracle VM production API runs that commit with managed Onesa sign-in enabled
+on the existing Robot & Drone client; the Vercel production frontend is a Git
+deployment of the same commit. The previous API image is kept for rollback, and
+an online database backup was taken first. Live checks passed: health, readiness
+(simulation, no physical actuation), identity configuration, cross-origin
+refusal, sign-in start, and a browser click-through to Universal Login. No
+signed-in session was exercised.
 
 ## 2026-11-11 — Bench feedback and operator supervision — unreleased
 

@@ -75,7 +75,13 @@ export async function handler(req, res) {
     for(const mode of ['light','dark'])files.set('/images/robot-workspace-example-'+mode+'.png','images/robot-workspace-example-'+mode+'.png');
     for(const file of ['onesa-robot.svg','onesa-robot.ico','onesa-robot-16.png','onesa-robot-32.png','onesa-robot-64.png','onesa-robot-180.png'])files.set('/brand/icons/v1/'+file,'brand/icons/v1/'+file);
     const file = files.get(url.pathname) || (await staticReferenceFiles()).get(url.pathname);
-    if (!file) {res.writeHead(404).end();return;}
+    if (!file) {
+      // Unknown static paths get the script-free product 404 page, never a directory listing or file.
+      const page=await readFile(resolve(root,'404.html')).catch(()=>null);
+      if(!page){res.writeHead(404).end();return;}
+      res.writeHead(404,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'}).end(req.method==='HEAD'?undefined:page);
+      return;
+    }
     const body=await readFile(resolve(root,file));
     const type={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.txt':'text/plain; charset=utf-8','.svg':'image/svg+xml','.ico':'image/vnd.microsoft.icon','.glb':'model/gltf-binary','.json':'application/json'}[extname(file)];
     res.setHeader('Content-Type',type);res.setHeader('Cache-Control',file.endsWith('.glb')?'public, max-age=31536000, immutable':'no-cache');

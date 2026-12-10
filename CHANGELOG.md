@@ -4,6 +4,13 @@
 
 - The hosted console sends account creation and sign-in to Company Portal and refuses local operator passwords. Loopback simulations retain their operator fixture.
 
+## 2026-12-09
+
+- Production sign-in uses the shared Onesa account at auth.onesa.eu. Accounts
+  without a Robot grant or with an unverified email get a clear access message.
+  Viewers see read-only guidance. An expired session asks you to sign in again.
+  The privacy page lists the current providers (Oracle, Auth0, Backblaze B2).
+
 ## Unreleased
 
 - Accept the canonical Onesa `administrator` role alongside the legacy `admin` claim. Both require MFA and map to Robot's existing administrator guard. Product grants still do not enable physical actuation.

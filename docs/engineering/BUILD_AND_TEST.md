@@ -333,6 +333,13 @@ record actual acknowledgement duration without credentials. The three-engine
 refuses failed HTTP, wrong state, physical activation, missing fields and unknown
 operations. The observer submits no retry and grants no release authority.
 
+`tests/browser/workflow-clarity.spec.mjs` checks the script-free 404 page in both
+appearances at 320 and 1440 pixels, the stated reason on a disabled plan button,
+the sticky console status, the approval countdown and its expiry explanation
+(with no mutation other than heartbeat), and the threshold report's Result column
+and selected run, each with axe WCAG 2.2 AA checks. It uses the synthetic loopback
+operator only.
+
 `tests/browser/sign-in-readiness.spec.mjs` uses only synthetic API responses; the
 preview-cookie case observes readiness at its isolated loopback server, while the
 timing cases intercept all API requests. It holds readiness unavailable beyond five
