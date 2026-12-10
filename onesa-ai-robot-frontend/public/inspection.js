@@ -19,6 +19,59 @@ const outcome = {
 };
 const instant = (value) =>
   new Date(value * 1000).toLocaleString(undefined, { timeZoneName: "short" });
+const APPROVAL_WINDOW_SECONDS = 15;
+const label = (text) => {
+  const value = title(text);
+  return value.charAt(0).toUpperCase() + value.slice(1);
+};
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+// Plain-language causes for the backend's recorded interruption reasons. The
+// recorded event remains authoritative; unknown reasons keep the generic text.
+const interruptions = {
+  proposal_expired:
+    "The 15-second approval window closed before approval, so nothing ran.",
+  approval_expired:
+    "The approval arrived after the plan expired, so nothing ran and the simulator stopped as a precaution.",
+  operator_cancel: "You cancelled this inspection. Nothing further will run.",
+  operator_stop: "Stop was pressed, so the run ended and the simulator stopped.",
+  operator_connection_lost:
+    "Supervision was lost (this page stopped confirming it was watching), so the simulator stopped the run.",
+  session_revoked: "Your session ended, so the run stopped.",
+  operator_access_revoked: "Your Robot access changed, so the run stopped.",
+  identity_unavailable:
+    "Onesa sign-in could not be checked, so the run stopped as a precaution.",
+  approval_authority_lost:
+    "Your approval could no longer be verified, so the run stopped.",
+  scenario_interrupted:
+    "This scenario interrupts the run on purpose, to show how an incomplete inspection is recorded.",
+  process_restart: "The simulator service restarted, so the run stopped.",
+  process_shutdown: "The simulator service shut down, so the run stopped.",
+  storage_unavailable:
+    "The run journal was unavailable, so the run stopped to protect its record.",
+  journal_recovered:
+    "The run journal was recovered, so the run stopped and was not resumed.",
+  safety_gate:
+    "The independent safety gate refused the motion, so the run failed safely.",
+  mission_timeout: "The run exceeded its time limit, so it failed safely.",
+  inspection_integrity:
+    "The run's evidence could not be verified, so it failed safely.",
+  watchdog_failure: "The safety watchdog reported a fault, so the run stopped.",
+  actuator_failure:
+    "The simulated actuator reported a fault, so the run stopped.",
+};
+const interruption = (record) =>
+  [...record.events]
+    .reverse()
+    .find((event) => event.kind === "interrupted" || event.kind === "failed")
+    ?.detail;
+// Result column: a recorded finding for the metric is authoritative.
+const findingResult = {
+  threshold: "Outside reference range",
+  discrepancy: "Observation and telemetry differ",
+  missing: "Observation missing",
+  stale: "Telemetry stale",
+  unit_mismatch: "Incompatible units",
+};
 function pairs(element, values) {
   element.replaceChildren(
     ...values.flatMap(([label, value]) => [
@@ -41,6 +94,7 @@ export function createInspection(client, { run, notice }) {
     playing = false,
     frame = 0,
     replayTime = null,
+    approvalSeen = null,
     visible = true;
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   function pause() {
@@ -174,7 +228,7 @@ export function createInspection(client, { run, notice }) {
   function guidance(value) {
     if (!detail || !value || value.stopped || value.active_task) return null;
     if (detail.record.outcome === "awaiting_approval")
-      return Date.now() / 1000 - detail.record.plan.created_at > 15
+      return approvalAge() > APPROVAL_WINDOW_SECONDS
         ? "This inspection plan expired. Cancel it and generate a fresh plan."
         : client.authenticationMethod === "onesa" ? "Review the exact inspection plan and confirm approval within 15 seconds, or cancel." : "Review the inspection plan and confirm your password within 15 seconds, or cancel.";
     if (detail.record.outcome === "running")
@@ -191,6 +245,7 @@ export function createInspection(client, { run, notice }) {
     $("mission-reference").textContent =
       `RUN ${detail.id.slice(0, 8)} · PLAN ${p.version} · SCENARIO ${p.scenario_version}`;
     $("mission-title").textContent = p.title;
+    const cause = interruption(record);
     $("mission-outcome").textContent = outcome[record.outcome];
     $("mission-outcome").dataset.outcome = record.outcome;
     $("mission-pending").textContent =
@@ -204,7 +259,7 @@ export function createInspection(client, { run, notice }) {
             ? "The inspection executed successfully and found evidence to review. It did not issue a maintenance command."
             : record.outcome === "completed_normal"
               ? "Inspection complete. The recorded synthetic readings meet the reference comparison rules."
-              : "Execution did not complete. Review the intervention reason. Reset and explicitly create a new run to continue.";
+              : `${interruptions[cause] || "Execution did not complete."} Earlier runs never resume; generate a new plan to continue.`;
     const completed = new Set(
       record.events
         .filter((e) => e.kind === "step_completed")
@@ -245,6 +300,7 @@ export function createInspection(client, { run, notice }) {
       ["Created", instant(p.created_at)],
     ]);
     $("mission-approval").hidden = record.outcome !== "awaiting_approval";
+    approvalWindow();
     if (guidance(status)) $("next-step").textContent = guidance(status);
     $("mission-cancel").hidden = done;
     $("mission-report").hidden = !record.observations.length && !done;
@@ -258,14 +314,38 @@ export function createInspection(client, { run, notice }) {
       ...p.asset.measures.map((m) => {
         const row = document.createElement("tr"),
           a = record.observations.find((o) => o.metric === m.metric),
-          b = record.telemetry.find((o) => o.metric === m.metric);
+          b = record.telemetry.find((o) => o.metric === m.metric),
+          flagged = record.findings.filter((f) => f.metric === m.metric),
+          result = flagged.length
+            ? flagged
+                .map((f) => findingResult[f.kind] || label(f.kind))
+                .join(" · ")
+            : report.execution_complete
+              ? "No finding"
+              : "Not assessed";
         for (const value of [
-          title(m.metric),
+          label(m.metric),
           a?.value == null ? "Unavailable" : `${a.value.toFixed(3)} ${a.unit}`,
           b?.value == null ? "Unavailable" : `${b.value.toFixed(3)} ${b.unit}`,
           `${m.minimum}–${m.maximum} ${m.unit}`,
         ])
           row.append(node("td", value));
+        const cell = node("td", "");
+        cell.append(
+          node(
+            "span",
+            result,
+            flagged.length
+              ? "reading-result reading-finding"
+              : "reading-result",
+          ),
+        );
+        row.append(cell);
+        row.dataset.result = flagged.length
+          ? "finding"
+          : report.execution_complete
+            ? "clear"
+            : "unknown";
         return row;
       }),
     );
@@ -368,6 +448,17 @@ export function createInspection(client, { run, notice }) {
     replayTime = null;
     detail = value;
     render();
+    markSelected();
+  }
+  function markSelected() {
+    for (const button of $("inspection-history").querySelectorAll(
+      "button[data-mission]",
+    )) {
+      const current = button.dataset.mission === selected;
+      if (current) button.setAttribute("aria-current", "true");
+      else button.removeAttribute("aria-current");
+      button.closest("li")?.classList.toggle("selected-run", current);
+    }
   }
   async function history(current) {
     const list = await client.missions();
@@ -383,13 +474,20 @@ export function createInspection(client, { run, notice }) {
         : null;
     const items = list.missions.map((item) => {
       const li = document.createElement("li"),
+        scenarioLabel =
+          catalog?.scenarios.find((s) => s.id === item.scenario)?.label ||
+          label(item.scenario),
         button = node(
           "button",
-          `${item.asset} · ${title(item.scenario)} · ${outcome[item.outcome]}`,
+          `${item.asset} · ${scenarioLabel} · ${outcome[item.outcome]}`,
           "secondary",
         );
       button.type = "button";
       button.dataset.mission = item.id;
+      if (item.id === selected) {
+        button.setAttribute("aria-current", "true");
+        li.classList.add("selected-run");
+      }
       button.addEventListener("click", () =>
         run(async () => {
           await open(item.id);
@@ -398,7 +496,7 @@ export function createInspection(client, { run, notice }) {
       );
       li.append(
         button,
-        node("span", `${instant(item.created)} · ${item.finding_count} findings · ${item.id.slice(0, 8)}`),
+        node("span", `${instant(item.created)} · ${plural(item.finding_count, "finding")} · ${item.id.slice(0, 8)}`),
       );
       return li;
     });
@@ -415,6 +513,34 @@ export function createInspection(client, { run, notice }) {
     if (focused) root.querySelector(`[data-mission="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
     if (!selected && list.missions.length) await open(list.missions[0].id);
   }
+  // Seconds since the plan was created. The server enforces the window; this
+  // only guides the page. If this device's clock is clearly out of step with
+  // the server's plan time, count from when this page first saw the plan.
+  function approvalAge() {
+    const now = Date.now() / 1000;
+    if (approvalSeen?.id !== detail.id) approvalSeen = { id: detail.id, at: now };
+    const age = now - detail.record.plan.created_at;
+    return age < -1 || age > APPROVAL_WINDOW_SECONDS + 30
+      ? now - approvalSeen.at
+      : age;
+  }
+  function approvalWindow() {
+    if (!detail || detail.record.outcome !== "awaiting_approval") return;
+    const left = Math.max(
+      0,
+      Math.min(
+        APPROVAL_WINDOW_SECONDS,
+        Math.ceil(APPROVAL_WINDOW_SECONDS - approvalAge()),
+      ),
+    );
+    const text = left
+      ? `Approval window: ${left} s left`
+      : "Approval window closed. Generate a fresh plan to try again.";
+    if ($("mission-approval-timer").textContent !== text)
+      $("mission-approval-timer").textContent = text;
+    $("mission-approval-progress").value = left;
+    $("mission-approval").dataset.window = left ? left <= 5 ? "closing" : "open" : "closed";
+  }
   function updateReadiness() {
     const value = status;
     const ready = authenticated && value && !value.stopped && !value.active_task && client.canConfirm?.() !== false;
@@ -425,11 +551,30 @@ export function createInspection(client, { run, notice }) {
         : "Ready · simulation only";
     $("mission-submit").disabled =
       !ready || !catalog || $("mission-form").getAttribute("aria-busy") === "true";
+    const blocked = !authenticated
+      ? ""
+      : !value
+        ? "Waiting for a current simulator observation."
+        : client.canOperate === false
+          ? "Your access is read-only. Ask a Robot administrator for operator access to run inspections."
+          : value.stopped
+            ? "The simulator is stopped. Reset the stop above to plan an inspection."
+            : value.active_task
+              ? "A simulation is running. Wait for its result, or press Stop simulation."
+              : client.canConfirm?.() === false
+                ? "Confirm your identity with MFA above to plan an inspection."
+                : !catalog
+                  ? "Loading the inspection catalogue…"
+                  : "";
+    if ($("mission-blocked").textContent !== blocked)
+      $("mission-blocked").textContent = blocked;
+    $("mission-blocked").hidden = !blocked;
+    approvalWindow();
     $("mission-approve-submit").disabled =
       !ready ||
       $("mission-approval").getAttribute("aria-busy") === "true" ||
       !detail ||
-      Date.now() / 1000 - detail.record.plan.created_at > 15;
+      approvalAge() > APPROVAL_WINDOW_SECONDS;
   }
   async function refresh(value) {
     status = value;
@@ -544,7 +689,7 @@ export function createInspection(client, { run, notice }) {
       link.download = `inspection-${id}.json`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }, "Inspection export prepared from the owned journal.");
+    }, "Inspection JSON export started. Check your downloads.");
   });
   $("context-form").addEventListener("submit", (event) => {
     event.preventDefault();
