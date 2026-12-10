@@ -228,7 +228,7 @@ export function createInspection(client, { run, notice }) {
   function guidance(value) {
     if (!detail || !value || value.stopped || value.active_task) return null;
     if (detail.record.outcome === "awaiting_approval")
-      return Date.now() / 1000 - detail.record.plan.created_at > 15
+      return approvalAge() > APPROVAL_WINDOW_SECONDS
         ? "This inspection plan expired. Cancel it and generate a fresh plan."
         : client.authenticationMethod === "onesa" ? "Review the exact inspection plan and confirm approval within 15 seconds, or cancel." : "Review the inspection plan and confirm your password within 15 seconds, or cancel.";
     if (detail.record.outcome === "running")
@@ -513,15 +513,26 @@ export function createInspection(client, { run, notice }) {
     if (focused) root.querySelector(`[data-mission="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
     if (!selected && list.missions.length) await open(list.missions[0].id);
   }
-  function approvalWindow() {
-    if (!detail || detail.record.outcome !== "awaiting_approval") return;
+  // Seconds since the plan was created. The server enforces the window; this
+  // only guides the page. If this device's clock is clearly out of step with
+  // the server's plan time, count from when this page first saw the plan.
+  function approvalAge() {
     const now = Date.now() / 1000;
     if (approvalSeen?.id !== detail.id) approvalSeen = { id: detail.id, at: now };
-    // The server enforces the window. If this device's clock is clearly out of
-    // step with the server's plan time, count from when this page saw the plan.
-    let age = now - detail.record.plan.created_at;
-    if (age < -1 || age > APPROVAL_WINDOW_SECONDS + 30) age = now - approvalSeen.at;
-    const left = Math.max(0, Math.min(APPROVAL_WINDOW_SECONDS, Math.ceil(APPROVAL_WINDOW_SECONDS - age)));
+    const age = now - detail.record.plan.created_at;
+    return age < -1 || age > APPROVAL_WINDOW_SECONDS + 30
+      ? now - approvalSeen.at
+      : age;
+  }
+  function approvalWindow() {
+    if (!detail || detail.record.outcome !== "awaiting_approval") return;
+    const left = Math.max(
+      0,
+      Math.min(
+        APPROVAL_WINDOW_SECONDS,
+        Math.ceil(APPROVAL_WINDOW_SECONDS - approvalAge()),
+      ),
+    );
     const text = left
       ? `Approval window: ${left} s left`
       : "Approval window closed. Generate a fresh plan to try again.";
@@ -563,7 +574,7 @@ export function createInspection(client, { run, notice }) {
       !ready ||
       $("mission-approval").getAttribute("aria-busy") === "true" ||
       !detail ||
-      Date.now() / 1000 - detail.record.plan.created_at > 15;
+      approvalAge() > APPROVAL_WINDOW_SECONDS;
   }
   async function refresh(value) {
     status = value;

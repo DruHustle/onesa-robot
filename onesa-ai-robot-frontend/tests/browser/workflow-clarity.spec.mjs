@@ -139,6 +139,8 @@ test("a device clock far ahead of the server still shows the open window", async
   await expect(page.locator("#mission-approval-timer")).toHaveText(
     /^Approval window: (1[0-5]|[5-9]) s left$/,
   );
+  // Approval stays possible; the server still enforces the real window.
+  await expect(page.locator("#mission-approve-submit")).toBeEnabled();
   await page.locator("#mission-cancel").click();
   await expect(page.locator("#mission-outcome")).toHaveText(
     "Interrupted · not completed",
