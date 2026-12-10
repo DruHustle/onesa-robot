@@ -2,7 +2,7 @@ import {cp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {packageAssets} from './nvidia-assets.mjs';
 for(const path of ['server.mjs','public/app.js','public/inspection.js','public/humanoid.js','public/nvidia-library.js','public/nvidia-assets.js']) {const result=spawnSync(process.execPath,['--check',path],{stdio:'inherit'});if(result.status)process.exit(result.status);}
-const pages=await Promise.all(['index.html','console.html','privacy.html'].map(file=>readFile('public/'+file,'utf8')));
+const pages=await Promise.all(['index.html','console.html','privacy.html','404.html'].map(file=>readFile('public/'+file,'utf8')));
 const html=pages.join('\n');
 const company=JSON.parse(await readFile('public/company.json','utf8'));
 for(const name of ['legalName','address'])if(typeof company[name]!=='string'||pages.some(page=>!page.includes(company[name])))throw new Error('Company footer differs from the approved snapshot: '+name);
@@ -25,5 +25,5 @@ const registryBytes=await readFile('onesa-applications.json');
 if(createHash('sha256').update(registryBytes).digest('hex')!==manifest.applications.sha256)throw new Error('Application registry differs from pinned owner artifact');
 const registry=JSON.parse(registryBytes);
 const navigation=registry.applications.filter(application=>application.id!=='robot').map(application=>`<a href="${application.href}">${application.label} ↗</a>`).join('');
-for(const file of ['index.html','console.html','privacy.html']){const source=await readFile('dist/'+file,'utf8');await writeFile('dist/'+file,source.replace(/(<nav[^>]*data-onesa-applications[^>]*>)[\s\S]*?(<\/nav>)/g,`$1${navigation}$2`));}
+for(const file of ['index.html','console.html','privacy.html','404.html']){const source=await readFile('dist/'+file,'utf8');await writeFile('dist/'+file,source.replace(/(<nav[^>]*data-onesa-applications[^>]*>)[\s\S]*?(<\/nav>)/g,`$1${navigation}$2`));}
 console.log('Built independent static simulation interface. Gateway hosting remains separate.');

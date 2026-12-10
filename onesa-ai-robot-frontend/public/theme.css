@@ -89,3 +89,29 @@ h1,h2,h3{font-weight:600;letter-spacing:-.035em;line-height:1.12}h1{font-size:cl
 
 /* Shared Onesa identity stays within Robot's existing visual foundation. */
 #onesa-sign-in,#onesa-session{max-width:760px;padding:24px;border:1px solid var(--onesa-border);border-radius:var(--onesa-radius);background:var(--onesa-surface);margin:24px 0}#onesa-sign-in h2,#onesa-session h2{margin-top:0;font-size:1.35rem}#onesa-sign-in p,#onesa-session p{line-height:1.6;max-width:64ch}#onesa-sign-in-button{width:100%}label[id$="-identity-label"]{display:flex;align-items:flex-start;gap:12px;padding:10px 0}label[id$="-identity-label"] input[type="checkbox"]{width:22px;min-width:22px;height:22px;min-height:22px;margin:2px 0;accent-color:var(--onesa-accent)}@media(max-width:700px){#onesa-sign-in,#onesa-session{padding:20px}#onesa-confirm-identity{width:100%}}
+
+/* Workflow clarity (2026-12-10): live status, blocked reasons, approval window and results.
+   Colours use only the pinned Onesa roles, so system light/dark keeps working. */
+.site-header nav a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:800px){.product-shell .site-header .secondary-nav{display:none}.product-shell .site-header nav{gap:20px}}
+.operator-shell .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.operator-shell .toolbar #next-step{flex:1 1 320px;margin:0;padding:10px 14px;max-width:none}
+.operator-shell .toolbar-actions{display:flex;flex-wrap:wrap;gap:12px}
+@media(max-width:700px){.operator-shell .toolbar #next-step{flex-basis:100%;padding:8px 12px}.operator-shell .toolbar-actions{width:100%;gap:10px}}
+.operator-shell #reset-form .reset-help{grid-column:1/-1;margin:0;font-size:.85rem;line-height:1.5;color:var(--onesa-muted)}
+.operator-shell .blocked-reason{margin:0;padding:10px 12px;border-left:3px solid var(--onesa-warning);border-radius:var(--onesa-radius);background:var(--onesa-warning-surface);color:var(--onesa-warning);font-size:.85rem;line-height:1.5}
+.operator-shell .approval-window{display:grid;gap:6px}
+.operator-shell #mission-approval-timer{margin:0;font-weight:700;font-variant-numeric:tabular-nums;color:var(--onesa-text)}
+.operator-shell #mission-approval[data-window="closing"] #mission-approval-timer{color:var(--onesa-warning)}
+.operator-shell #mission-approval[data-window="closed"] #mission-approval-timer{color:var(--onesa-error)}
+#mission-approval-progress{width:100%;height:8px;accent-color:var(--onesa-accent)}
+.operator-shell .reading-result{color:var(--onesa-text)}
+.operator-shell .reading-finding{display:inline-block;padding:2px 8px;border:1px solid var(--onesa-warning);border-radius:var(--onesa-radius);background:var(--onesa-warning-surface);color:var(--onesa-warning);font-weight:700}
+.operator-shell .inspection-history li.selected-run{border-color:var(--onesa-accent);box-shadow:inset 4px 0 0 var(--onesa-accent)}
+#onesa-sign-in .sign-in-lead{margin:-4px 0 16px;color:var(--onesa-muted)}
+#onesa-sign-in .sign-in-new{margin:16px 0 0;text-align:center;color:var(--onesa-text)}
+#onesa-sign-in .sign-in-more{margin-top:20px;padding-top:8px;border-top:1px solid var(--onesa-divider);font-size:.9rem}
+#onesa-sign-in .sign-in-more p{margin:8px 0;color:var(--onesa-muted)}
+#onesa-sign-in a{display:inline-block;padding:2px 0;color:var(--onesa-text)}
+.operator-shell :is(#inspection,#mission-records,#robot-skills,#mission-detail,#nvidia-library,#humanoid,#joint-tools,#administrator){scroll-margin-top:96px}
+@media(max-width:700px){.operator-shell :is(#inspection,#mission-records,#robot-skills,#mission-detail,#nvidia-library,#humanoid,#joint-tools,#administrator){scroll-margin-top:150px}}
