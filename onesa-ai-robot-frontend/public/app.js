@@ -37,7 +37,7 @@ function sessionPresentation(authenticated){
  document.body?.setAttribute('data-session',authenticated?'authenticated':'signed-out');
  const heading=byId('console-title'),description=byId('console-description');
  if(heading)heading.textContent=authenticated?'Industrial inspection':'Operator Console';
- if(description)description.textContent=authenticated?'Plan, supervise and review a synthetic pump inspection. No physical device is connected.':identityEnabled?'Sign in once with Onesa. Your approved Robot access is ready here.':'Use your approved operator account to access development simulation.';
+ if(description)description.textContent=authenticated?'Plan, supervise and review a synthetic pump inspection. No physical device is connected.':identityEnabled?'Sign in with your Onesa account to plan, run and review simulated inspections.':'Use your approved operator account to access development simulation.';
 }
 const sessionEndedMessage='Your Robot session ended for security. Sign in again to continue.';
 function sessionEnded(error){const ended=identityEnabled&&Boolean(csrf);signedOut();return ended?sessionEndedMessage:error?.message;}
@@ -101,7 +101,7 @@ async function configureIdentity(){
     administratorLink.hidden=!administrator;
    }
    byId('login-form').hidden=true;byId('onesa-sign-in').hidden=Boolean(csrf);
-   if(!csrf)byId('console-description').textContent='Sign in once with Onesa. Your approved Robot access is ready here.';
+   if(!csrf)byId('console-description').textContent='Sign in with your Onesa account to plan, run and review simulated inspections.';
    if(returnedFromRegistration)await startIdentity();
   }
   if(window.location?.search){

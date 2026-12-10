@@ -63,6 +63,16 @@ test('proxy preserves auth boundaries, strips unrelated secrets and rejects open
 
   assert.equal((await fetch('http://127.0.0.1:3439/api/v1/stop',{method:'POST',body:'x'.repeat(16385)})).status,413);
   assert.equal((await fetch('http://127.0.0.1:3439/.env')).status,404);
+  // Unknown pages get the script-free product 404 page, never a file or provider error page.
+  for(const path of ['/no-such-page','/.env','/console/settings']){
+   const missing=await fetch('http://127.0.0.1:3439'+path);
+   assert.equal(missing.status,404,path);
+   assert.match(missing.headers.get('content-type'),/^text\/html/);
+   const missingHTML=await missing.text();
+   assert.match(missingHTML,/<title>Page not found \| Onesa Robot<\/title>/);
+   assert.match(missingHTML,/<a class="button" href="\/">Go to Onesa Robot<\/a>/);
+   assert.doesNotMatch(missingHTML,/<script|ROBOT_|api\/v1/);
+  }
   const privacy=await fetch('http://127.0.0.1:3439/privacy');
   assert.equal(privacy.status,200);
   const privacyHTML=await privacy.text();

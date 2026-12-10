@@ -108,7 +108,7 @@ test('an expired Onesa session explains that sign-in is needed again',async({pag
   await expect(page.locator('#notice')).toHaveText('Your Robot session ended for security. Sign in again to continue.',{timeout:15000});
   await expect(page.locator('#operator')).toBeHidden();
   await expect(page.getByRole('button',{name:'Sign in',exact:true})).toBeVisible();
-  await expect(page.locator('#console-description')).toHaveText('Sign in once with Onesa. Your approved Robot access is ready here.');
+  await expect(page.locator('#console-description')).toHaveText('Sign in with your Onesa account to plan, run and review simulated inspections.');
  }finally{await fixture.server.close();}
 });
 
