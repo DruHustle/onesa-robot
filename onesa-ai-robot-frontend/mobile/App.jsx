@@ -7,6 +7,7 @@ import {randomUUID} from 'expo-crypto';
 import {registerWithOnesa} from './registration.mjs';
 import {ORIGIN} from './session.mjs';
 import {createOperator} from './operator.mjs';
+import BrandLockup from './BrandLockup.jsx';
 
 export default function App() {
   const model = useRef(null);
@@ -59,7 +60,7 @@ export default function App() {
       [{text:'Cancel',style:'cancel'}, {text:'Confirm simulation',onPress:()=>{void confirm?.();}}]);
   }
   return <SafeAreaProvider><SafeAreaView style={styles.safe}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
-    <Text accessibilityRole="header" style={styles.title}>Onesa Robot</Text>
+    <BrandLockup />
     {busy && <ActivityIndicator accessibilityLabel="Working" />}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {!!message && <Text accessibilityRole="alert" style={styles.verified}>{message}</Text>}
@@ -89,7 +90,7 @@ export default function App() {
   </ScrollView></SafeAreaView></SafeAreaProvider>;
 }
 const styles = StyleSheet.create({
-  safe:{flex:1, backgroundColor:'#fff'},page:{padding:22,gap:14},title:{fontSize:30,fontWeight:'700',color:'#192739'},
+  safe:{flex:1, backgroundColor:'#fff'},page:{padding:22,gap:14},
   heading:{fontSize:22,fontWeight:'600',color:'#24384e'},muted:{color:'#405365'},error:{color:'#962f2b'},
   item:{paddingVertical:10,gap:4},stopPanel:{gap:8,padding:12,borderColor:'#a32222',borderWidth:2,borderRadius:8},verified:{color:'#12603a'},
 });

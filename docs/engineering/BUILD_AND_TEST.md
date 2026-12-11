@@ -333,6 +333,15 @@ record actual acknowledgement duration without credentials. The three-engine
 refuses failed HTTP, wrong state, physical activation, missing fields and unknown
 operations. The observer submits no retry and grants no release authority.
 
+`tests/browser/brand-lockup.spec.mjs` checks the Onesa product lockup (Robot mark,
+heavy `onesa`, small `robot`) on `/`, `/privacy`, the 404 page and `/console`, light
+and dark, at 320 and 1440 pixels and at 100% and 200% text. It requires one
+"Onesa Robot" link name with hidden parts, the product name at 40-45% of the
+wordmark on its baseline, one line without overflow, and no header axe findings.
+The build refuses any page whose header does not start with the single lockup in
+`scripts/brand-lockup.mjs`; `tests/brand-lockup.test.mjs` and the mobile
+`brand.test.mjs` check the same markup and the native copy of the pinned mark.
+
 `tests/browser/workflow-clarity.spec.mjs` checks the script-free 404 page in both
 appearances at 320 and 1440 pixels, the stated reason on a disabled plan button,
 the sticky console status, the approval countdown and its expiry explanation
@@ -376,7 +385,8 @@ suppression. Submission scope comes from the synchronous event currentTarget;
 focused controls do not determine which independent action may run.
 
 The header appearance regression switches system preference in all three browsers
-at 320/390/1440 pixels. It checks the wordmark/navigation foreground and canvas,
+at 320/390/1440 pixels. It checks the lockup wordmark, its teal product name and the
+navigation foreground and canvas,
 measured accessibility, retained sign-in entries and focus, no JavaScript errors
 and no mutation. Robot header text resolves the existing system tokens directly,
 avoiding the reproduced WebKit stale inherited foreground after a media change.

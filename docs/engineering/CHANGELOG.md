@@ -1,6 +1,20 @@
 # Engineering changelog
 
-## 2026-12-10 — Inspection workflow clarity — unreleased
+## 2026-12-11 — Onesa product lockup — unreleased
+
+Every Robot page header (product, privacy, 404 and console) and the mobile app now
+show the owner's Onesa lockup: the existing Robot mark, `onesa` at weight 800, then
+a small lowercase `robot` on the same baseline in Robot teal (5.5:1 light, 14:1
+dark). The lockup has one accessible name, "Onesa Robot". The web markup has one
+definition, `scripts/brand-lockup.mjs`, which the build enforces on every page; the
+mobile app uses `BrandLockup.jsx` with a byte-checked copy of the pinned mark. The
+wordmark scales with the viewport so it stays on one line at 320 pixels and with
+200% text. `tests/browser/brand-lockup.spec.mjs` checks this in both appearances;
+unit tests check the markup and the native mark. Icons, app names, bundle IDs and
+the Auth0 Universal Login header are unchanged. Before/after:
+`docs/engineering/brand/robot-lockup-2026-12-11.png`.
+
+## 2026-12-10 — Inspection workflow clarity — released 2026-12-11
 
 Unknown paths return a script-free Robot "page not found" page with status 404
 from the Node proxy and the Vercel adapter, linking back to the product and the
@@ -19,6 +33,18 @@ Sign in button, and the NVIDIA asset library follows the inspection workflow.
 On the public pages the header keeps 44-pixel link targets and hides the
 documentation link below 800 pixels so the header no longer wraps. API
 contracts, stored data and sign-in are unchanged.
+
+Released from main `4146170` (#269 → #270 → #271, CI green on each, including
+the three-browser frontend suite). Frontend only: the Oracle VM API stays on
+`711e931`. The Vercel production frontend is CLI deployment
+`dpl_6cRwFg8x6Ue5KuPCcvWrQkpgYLGv`, built from a clean checkout of `4146170`
+and promoted; its served `inspection.js`, `app.js` and `theme.css` match that
+commit byte for byte. Rollback is to promote `dpl_14DnAarpUJQDQp84VyTyLRtx1uwL`
+(main `711e931`). Live checks passed: unknown paths return the HTML 404 page;
+the public pages, privacy page, 404 page and signed-out console pass axe WCAG 2.2
+AA in light and dark at 375 and 1440 pixels in Chromium and WebKit, without
+overflow; readiness reports simulation-only with no physical actuation; anonymous
+`/auth/me` returns 401. No signed-in production session was exercised.
 
 ## 2026-12-09 — Managed sign-in readiness — released 2026-12-09
 
