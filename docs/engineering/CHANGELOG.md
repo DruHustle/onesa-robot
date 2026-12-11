@@ -1,6 +1,31 @@
 # Engineering changelog
 
-## 2026-12-11 — Onesa product lockup — unreleased
+## 2026-12-11 — Visual-first product page — unreleased
+
+Following the owner's portfolio copy rules (2026-12-11: inspiring, not flat;
+no place or nationality taglines; less text, more visual), the public product
+page leads with visuals and short lines:
+
+- Headlines are 2–6 words, for example "See every reading. Approve every move."
+  (was "Inspect with purpose. Keep control explicit.").
+- Each section and card has one short line and an original line icon. The longer
+  honesty and scope text is kept word for word behind native "Learn more"
+  disclosures, so the page stays script-free.
+- A real operator-console report screenshot (synthetic threshold scenario, light
+  and dark WebP at 1× and 2×, lazy-loaded) shows the product. Its provenance is in
+  `public/images/inspection-report.provenance.json`, and the Node proxy serves it
+  from its fixed allowlist.
+- The "synthetic inspection result" text now quotes the scenario the product
+  actually runs (temperature 86 °C against 0–75 °C), not a vibration figure the
+  simulator never produces.
+
+The console empty state reads "Your first inspection awaits." These lines are
+unchanged: the development and simulation badge, the hero illustration caption,
+the privacy page, the 404 message, the company footer and the console workflow
+labels. The public-page browser test now checks that main headlines are at most
+six words and that the screenshot loads; the proxy test checks its bytes.
+
+## 2026-12-11 — Onesa product lockup — released 2026-12-11
 
 Every Robot page header (product, privacy, 404 and console) and the mobile app now
 show the owner's Onesa lockup: the existing Robot mark, `onesa` at weight 800, then
@@ -13,6 +38,21 @@ wordmark scales with the viewport so it stays on one line at 320 pixels and with
 unit tests check the markup and the native mark. Icons, app names, bundle IDs and
 the Auth0 Universal Login header are unchanged. Before/after:
 `docs/engineering/brand/robot-lockup-2026-12-11.png`.
+
+Released through #273 → #274 (staging `4cfa9be`) → #275 (main `b35f5e4`), with
+every check green, including the three-browser frontend suite and the native
+Android and iOS builds. Frontend only: the Oracle VM API stays on `711e931`. The
+Vercel production frontend is CLI deployment `dpl_6RhBjYVYBc8SzJYdja5S2jaF7Aav`,
+built from a clean checkout of `b35f5e4` and promoted; its served `theme.css`,
+`inspection.js`, `app.js` and Robot SVG match that commit byte for byte. Rollback
+is to promote `dpl_6cRwFg8x6Ue5KuPCcvWrQkpgYLGv` (main `4146170`). Live checks
+passed: `/`, `/privacy`, `/console` and the 404 page serve the one lockup and no
+old wordmark, and the public pages remain script-free. `brand-lockup.spec.mjs` and
+`public-reflow.spec.mjs` pass against production in Chromium and WebKit, light and
+dark, at 320 and 1440 pixels and 200% text, with no header axe findings.
+Readiness reports simulation-only production with no physical actuation, and
+anonymous `/auth/me` returns 401. The mobile header ships with the next store
+build, which the owner dispatches.
 
 ## 2026-12-10 — Inspection workflow clarity — released 2026-12-11
 

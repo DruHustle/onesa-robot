@@ -72,3 +72,14 @@ name, "Onesa Robot"; its visible parts are hidden from assistive technology.
 - Favicons, app icons, bundle IDs, app names and manifests are unchanged. The Auth0
   Universal Login header is out of scope: the Free plan cannot change its template.
 
+## Visual-first product page — 2026-12-11
+
+The owner asked for less text and more visuals across the portfolio. The public
+page uses only our own visuals: the original Pump P-101 illustration, simple
+original line icons drawn inline (no icon library is shipped), and a real
+operator-console report screenshot captured from the isolated local synthetic
+simulator (`public/images/inspection-report-*.webp`, provenance in
+`inspection-report.provenance.json`). Recapture the screenshot when the report's
+appearance changes. Headlines stay at 2–6 words without place or nationality
+framing. Longer honesty text stays verbatim behind "Learn more" disclosures.
+

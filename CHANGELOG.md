@@ -6,6 +6,9 @@
 
 ## 2026-12-11
 
+- Robot pages now carry the Onesa product lockup: the Robot mark, "onesa"
+  and a small "robot", the same on every page in light and dark mode. It stays
+  on one line on narrow phones and with enlarged text.
 - Mistyped or old Robot addresses show a "Page not found" page that links back
   to Robot and the operator console. The console says why planning is
   unavailable, counts down the 15-second approval window, and explains in plain
