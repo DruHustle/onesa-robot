@@ -137,3 +137,4 @@ h1,h2,h3{font-weight:600;letter-spacing:-.035em;line-height:1.12}h1{font-size:cl
 .product-shot figcaption{border-top:1px solid var(--onesa-divider);padding:12px 16px;color:var(--onesa-muted);font-size:.85rem;line-height:1.5}
 .learn-more{margin-top:16px}
 .learn-more p{margin:.5rem 0 .75rem}
+.architecture-overview aside>a{display:inline-flex;align-items:center;min-height:44px;margin-top:8px}
