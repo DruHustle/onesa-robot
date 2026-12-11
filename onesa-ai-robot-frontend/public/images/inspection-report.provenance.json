@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "asset": "inspection-report-*.webp",
+  "files": {
+    "inspection-report-light-731.webp": "de6c1576fcdc6249657ca5eb9a3b7cdf0d48eb05373fbb89a170918162787983",
+    "inspection-report-light-1462.webp": "42d56da16efa88b4a174c00dc52aa0892f7c8af84d0f252468c80dee3993e4df",
+    "inspection-report-dark-731.webp": "154a55d60aadc239392abfdd6e3cc066ce921cfde806095a888879b852d14643",
+    "inspection-report-dark-1462.webp": "f2ceb07c7a1ebf4a76b2d754b30fba132b4e8b48fab32e63d41e95f51db053e9"
+  },
+  "authorship": "Screenshot of the Onesa Robot operator console report, captured from the isolated local synthetic simulator (threshold scenario) on 2026-12-11",
+  "third_party_media": false,
+  "hardware_depicted": "None; software simulation report only",
+  "operator_data": false,
+  "data": "Synthetic demonstration readings from the deterministic threshold scenario; no customer, operator or production records"
+}
