@@ -1,6 +1,6 @@
 # Engineering changelog
 
-## 2026-12-11 — Visual-first product page — unreleased
+## 2026-12-11 — Visual-first product page — released 2026-12-11
 
 Following the owner's portfolio copy rules (2026-12-11: inspiring, not flat;
 no place or nationality taglines; less text, more visual), the public product
@@ -24,6 +24,19 @@ unchanged: the development and simulation badge, the hero illustration caption,
 the privacy page, the 404 message, the company footer and the console workflow
 labels. The public-page browser test now checks that main headlines are at most
 six words and that the screenshot loads; the proxy test checks its bytes.
+
+Released through #276 → #277 (staging `c31856e`) → #278 (main `4476411`), with
+every check green, including the three-browser frontend suite. Frontend only:
+the Oracle VM API stays on `711e931`. The Vercel production frontend is CLI
+deployment `dpl_9wZTPebkNv22rbizNpuuw6oYaDAW`, built from a clean checkout of
+`4476411` and promoted. Its served `index.html`, `theme.css` and report images
+match that commit byte for byte; `console.html` differs only by the applications
+menu the build fills in. Rollback is to promote `dpl_6RhBjYVYBc8SzJYdja5S2jaF7Aav`
+(main `b35f5e4`). Live checks passed in Chromium and WebKit: the public page at
+320–1440 pixels in light and dark (axe WCAG 2.2 AA, no overflow, screenshot loads,
+headlines at most six words), 200% text reflow, the lockup on every page and the
+404 page. Readiness reports simulation-only production with no physical
+actuation, and anonymous `/auth/me` returns 401.
 
 ## 2026-12-11 — Onesa product lockup — released 2026-12-11
 
