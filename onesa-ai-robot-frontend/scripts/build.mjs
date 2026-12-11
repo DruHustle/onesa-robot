@@ -1,11 +1,13 @@
 import {cp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {packageAssets} from './nvidia-assets.mjs';
+import {robotLockup} from './brand-lockup.mjs';
 for(const path of ['server.mjs','public/app.js','public/inspection.js','public/humanoid.js','public/nvidia-library.js','public/nvidia-assets.js']) {const result=spawnSync(process.execPath,['--check',path],{stdio:'inherit'});if(result.status)process.exit(result.status);}
 const pages=await Promise.all(['index.html','console.html','privacy.html','404.html'].map(file=>readFile('public/'+file,'utf8')));
 const html=pages.join('\n');
 const company=JSON.parse(await readFile('public/company.json','utf8'));
 for(const name of ['legalName','address'])if(typeof company[name]!=='string'||pages.some(page=>!page.includes(company[name])))throw new Error('Company footer differs from the approved snapshot: '+name);
+for(const page of pages){const header=page.match(/<header class="site-header">[\s\S]*?<\/header>/)?.[0];if(!header||!header.startsWith('<header class="site-header">'+robotLockup)||page.split('class="onesa-lockup"').length!==2)throw new Error('Every page header must start with the one Onesa Robot lockup');}
 for(const page of pages){const footer=page.match(/<footer>[\s\S]*?<\/footer>/)?.[0];if(!footer||!footer.includes('href="https://onesa.eu/en/contact"')||/mailto:|tel:/.test(footer))throw new Error('General footer contact must use the Company enquiry form');}
 for(const asset of ['app.js','onesa-foundation.css','theme.css','favicon.ico','brand/icons/v1/onesa-robot.svg','brand/icons/v1/onesa-robot-180.png']){await readFile('public/'+asset);if(!html.includes('/'+asset))throw new Error('Missing linked asset: '+asset);}
 const manifest=JSON.parse(await readFile('design-system.consumer.json','utf8'));

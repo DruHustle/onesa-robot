@@ -2,11 +2,11 @@
 :root{--ink:var(--onesa-text);--muted:var(--onesa-muted);--line:var(--onesa-divider);--paper:var(--onesa-surface);--blue:var(--onesa-focus);font-family:var(--onesa-font-body);color:var(--onesa-text);background:var(--onesa-canvas)}
 *{box-sizing:border-box}body{margin:0;background:var(--onesa-canvas);color:var(--onesa-text)}a{color:inherit}a:hover{text-decoration-thickness:2px}p{line-height:1.7}main{min-height:60vh}[hidden]{display:none!important}
 .skip{position:absolute;left:24px;top:-100px;background:var(--onesa-surface);padding:12px;z-index:2}.skip:focus{top:12px}
-.site-header{padding:24px 6vw;display:flex;justify-content:space-between;align-items:center;gap:24px;border-bottom:1px solid var(--onesa-divider)}.wordmark{font-size:2rem;font-weight:700;letter-spacing:-.07em;text-decoration:none;white-space:nowrap}.wordmark span{font-size:.6rem;letter-spacing:.12em;border:1px solid;padding:5px;vertical-align:middle}nav{display:flex;align-items:center;flex-wrap:wrap;gap:24px}nav a{text-decoration:none}.nav-action{color:var(--onesa-accent);font-weight:700}
+.site-header{padding:24px 6vw;display:flex;justify-content:space-between;align-items:center;gap:24px;border-bottom:1px solid var(--onesa-divider)}nav{display:flex;align-items:center;flex-wrap:wrap;gap:24px}nav a{text-decoration:none}.nav-action{color:var(--onesa-accent);font-weight:700}
 /* Resolve the current system tokens at header text nodes. WebKit can retain an
    inherited old foreground when a media change has already repainted canvas. */
 .site-header{background:var(--onesa-canvas);color:var(--onesa-text)}
-.site-header .wordmark,.site-header .wordmark span,.site-header nav a:not(.nav-action){color:var(--onesa-text)}
+.site-header .onesa-lockup,.site-header nav a:not(.nav-action){color:var(--onesa-text)}
 /* Resolve current system tokens on live administrator text as well. WebKit can
    retain the inherited light foreground after the dark canvas has repainted. */
 .operator-shell #administrator dd,.operator-shell #administrator [role="status"]{color:var(--onesa-text)}
@@ -37,7 +37,7 @@ h1,h2,h3{font-weight:600;letter-spacing:-.035em;line-height:1.12}h1{font-size:cl
 
 /* Public product and notice text reflow at enlarged text without changing the operator shell. */
 .product-shell{overflow-wrap:anywhere}
-.product-shell .wordmark{white-space:normal}.product-shell .wordmark span{white-space:nowrap}
+
 
 /* Industrial inspection keeps the pinned Onesa roles and system appearance. */
 .workspace-nav{gap:8px;margin:8px 0 20px}.workspace-nav a{padding:10px 14px;border:1px solid var(--onesa-divider);border-radius:var(--onesa-radius);background:var(--onesa-surface);min-height:44px;display:flex;align-items:center}.mission-heading{display:flex;justify-content:space-between;align-items:center;gap:20px}.mission-heading h2{font-size:clamp(1.6rem,3vw,2.4rem);margin:8px 0}.mission-heading p{margin:8px 0}.inspection-grid{display:grid;grid-template-columns:minmax(240px,.8fr) minmax(0,1.8fr);gap:28px;align-items:start;margin-top:24px}.mission-configuration,.mission-workspace{min-width:0}.operator-shell #mission-form{margin:0 0 16px;padding:24px}.mission-configuration details{border:1px solid var(--onesa-divider);border-radius:var(--onesa-radius);padding:16px}.operator-shell #context-form{margin:16px 0;padding:0;border:0}.field-help{font-size:.82rem;color:var(--onesa-muted);line-height:1.6;margin:0}select{min-height:46px;width:100%;min-width:0;padding:10px 36px 10px 12px;border:1px solid var(--onesa-border);border-radius:var(--onesa-radius);font:inherit;background:var(--onesa-canvas);color:var(--onesa-text)}.inspection-scene{margin:0;border:1px solid var(--onesa-divider);border-radius:var(--onesa-radius);overflow:hidden;background:var(--onesa-surface)}.inspection-scene svg{display:block;width:100%;height:auto;color:var(--onesa-muted)}.scene-floor{fill:var(--onesa-canvas);stroke:var(--onesa-border)}.scene-label{fill:var(--onesa-text);font:700 18px sans-serif}.scene-small{fill:var(--onesa-muted);font:12px sans-serif;letter-spacing:1px}.inspection-scene figcaption{padding:14px 18px;font-size:.78rem;line-height:1.6;color:var(--onesa-muted);border-top:1px solid var(--onesa-divider)}.mission-empty{padding:24px 0}.mission-empty h3{margin-bottom:8px}#mission-detail{padding:24px 0;scroll-margin-top:100px}#mission-reference{font-size:.68rem;overflow-wrap:anywhere}#mission-detail .mission-heading{align-items:flex-start;flex-direction:column;gap:4px}#mission-title{font-size:1.4rem;margin:8px 0}.mission-steps{padding-left:24px;display:grid;gap:10px;line-height:1.5}.step-complete{color:var(--onesa-accent)}details summary{min-height:44px;padding:12px 0;cursor:pointer;font-weight:600}#mission-provenance{font-size:.85rem;max-width:none;padding:16px;gap:12px;grid-template-columns:minmax(110px,.6fr) minmax(0,1.4fr)}#mission-provenance dd{font-size:.78rem}#mission-pending{padding:12px 16px;border-left:3px solid var(--onesa-accent);background:var(--onesa-surface);font-size:.9rem}.operator-shell #mission-approval{padding:20px}#mission-report h3,#mission-replay h3{margin-top:28px}.readings-wrap{overflow-x:auto;border:1px solid var(--onesa-divider);border-radius:var(--onesa-radius)}table{width:100%;border-collapse:collapse;font-size:.83rem}caption{text-align:left;padding:14px;font-weight:700}th,td{text-align:left;padding:12px;border-top:1px solid var(--onesa-divider);line-height:1.5}th{color:var(--onesa-muted);font-size:.75rem}#mission-findings,#mission-sources,#mission-limitations{padding-left:20px;line-height:1.7;font-size:.85rem;overflow-wrap:anywhere}#mission-metrics{padding:16px;font-size:.85rem;max-width:none}#mission-metrics dd{font-size:.85rem}.replay-controls{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}.replay-controls input{grid-column:1/-1;accent-color:var(--onesa-accent)}#replay-events{font-size:.82rem;line-height:1.8;padding-left:24px}#mission-records{border-top:1px solid var(--onesa-divider);padding:16px 0 28px}#records-title{font-size:1.7rem}.inspection-history{list-style:none;padding:0;display:grid;gap:12px}.inspection-history li{padding:16px;border:1px solid var(--onesa-divider);border-radius:var(--onesa-radius);display:flex;flex-direction:column;align-items:flex-start;gap:8px}.inspection-history button{font-size:.88rem;text-align:left;white-space:normal}.inspection-history span{font-size:.75rem;color:var(--onesa-muted)}#robot-skills,#joint-tools{border-top:1px solid var(--onesa-divider);padding:12px 0}.skill-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.skill-grid article{padding:20px;border:1px solid var(--onesa-divider);border-radius:var(--onesa-radius);min-width:0}.skill-grid h3{font-size:1.1rem}.skill-grid p{font-size:.85rem;overflow-wrap:anywhere}.mission-configuration code{font-size:.8rem;overflow-wrap:anywhere}#context-summary{font-size:.8rem;overflow-wrap:anywhere}.operator-shell #next-step{max-width:none;font-size:.88rem;margin:12px 0}.operator-shell #reset-form{margin:16px 0 24px;max-width:none;grid-template-columns:minmax(150px,1fr) minmax(160px,1fr) auto;align-items:center;padding:16px}.operator-shell #reset-form label{font-size:.85rem}.operator-shell #reset-form button{font-size:.85rem}.operator-shell #administrator{margin-top:16px}#mission-detail button{max-width:100%}
@@ -52,12 +52,12 @@ h1,h2,h3{font-weight:600;letter-spacing:-.035em;line-height:1.12}h1{font-size:cl
 @media(max-width:700px){.operator-shell[data-session="authenticated"] #console{padding-top:20px}.operator-shell[data-session="authenticated"] h1{font-size:1.8rem;margin:6px 0}.operator-shell[data-session="authenticated"] .console-heading .eyebrow{font-size:.65rem;margin:4px 0}.operator-shell[data-session="authenticated"] #console-description{font-size:.85rem;line-height:1.6;margin:10px 0}.operator-shell[data-session="authenticated"] #notice{min-height:0;margin:10px 0;font-size:.85rem;line-height:1.5}.workspace-nav{margin:10px 0}.operator-shell #next-step{padding:10px 12px;font-size:.82rem;line-height:1.5;margin:8px 0}.mission-heading .eyebrow{font-size:.65rem;margin:6px 0}.mission-heading h2{font-size:1.6rem}.mission-heading p{line-height:1.5;margin:6px 0}.inspection-grid{margin-top:12px}}
 /* Media-dependent foregrounds invalidate inherited off-screen text in WebKit. */
 @media(prefers-color-scheme:light){
-.operator-shell :where(h1,h2,h3,p,label,dt,dd,summary,caption,td,th,li,legend,output,.wordmark,.workspace-nav a,.nvidia-attribution a){color:var(--onesa-text)}
+.operator-shell :where(h1,h2,h3,p,label,dt,dd,summary,caption,td,th,li,legend,output,.onesa-lockup-word,.workspace-nav a,.nvidia-attribution a){color:var(--onesa-text)}
 .operator-shell :where(.scope-note,.field-help,.inspection-scene figcaption,.inspection-history span,.skill-grid article>p,footer,footer a){color:var(--onesa-muted)}
 .operator-shell .step-complete{color:var(--onesa-accent)}
 }
 @media(prefers-color-scheme:dark){
-.operator-shell :where(h1,h2,h3,p,label,dt,dd,summary,caption,td,th,li,legend,output,.wordmark,.workspace-nav a,.nvidia-attribution a){color:var(--onesa-text)}
+.operator-shell :where(h1,h2,h3,p,label,dt,dd,summary,caption,td,th,li,legend,output,.onesa-lockup-word,.workspace-nav a,.nvidia-attribution a){color:var(--onesa-text)}
 .operator-shell :where(.scope-note,.field-help,.inspection-scene figcaption,.inspection-history span,.skill-grid article>p,footer,footer a){color:var(--onesa-muted)}
 .operator-shell .step-complete{color:var(--onesa-accent)}
 }
@@ -115,3 +115,16 @@ h1,h2,h3{font-weight:600;letter-spacing:-.035em;line-height:1.12}h1{font-size:cl
 #onesa-sign-in a{display:inline-block;padding:2px 0;color:var(--onesa-text)}
 .operator-shell :is(#inspection,#mission-records,#robot-skills,#mission-detail,#nvidia-library,#humanoid,#joint-tools,#administrator){scroll-margin-top:96px}
 @media(max-width:700px){.operator-shell :is(#inspection,#mission-records,#robot-skills,#mission-detail,#nvidia-library,#humanoid,#joint-tools,#administrator){scroll-margin-top:150px}}
+
+/* Onesa product lockup (owner standard 2026-12-11): [mark] onesa robot.
+   One definition in scripts/brand-lockup.mjs; the product name sits on the
+   wordmark's baseline at about 42% of its size in a soft Robot accent tint. */
+:root{--onesa-lockup-product:var(--onesa-accent)}
+@media(prefers-color-scheme:dark){:root{--onesa-lockup-product:#a7f3e6}}
+.onesa-lockup{display:inline-flex;align-items:center;gap:.2em;font-size:min(2rem,11vw);line-height:1;text-decoration:none;white-space:nowrap;color:var(--onesa-text)}
+.onesa-lockup-mark{display:block;flex:none;width:.62em;height:.62em}
+.onesa-lockup-text{display:inline-block}
+.onesa-lockup-word{font-weight:800;letter-spacing:-.03em}
+.onesa-lockup-product{font-size:.42em;font-weight:400;letter-spacing:.01em}
+.site-header .onesa-lockup-product{color:var(--onesa-lockup-product)}
+.onesa-lockup:focus-visible{outline:3px solid var(--onesa-focus);outline-offset:4px;border-radius:var(--onesa-radius)}
