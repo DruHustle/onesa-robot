@@ -1,15 +1,29 @@
 # Engineering changelog
 
-## 2026-12-11 — Inspiring product copy — unreleased
+## 2026-12-11 — Visual-first product page — unreleased
 
-Following the owner's portfolio copy rule (2026-12-11), the public product page's
-hero, section eyebrows and headings, card headings and meta description, and the
-console's empty-state heading, now read as short, inspiring lines. For example,
-"Inspect with purpose. Keep control explicit." became "See every reading. Approve
-every move." Every new line stays true to the implemented simulator and names no
-place. Honesty and legal lines are unchanged: the development and simulation
-badge, intro paragraphs, demonstration-number note, privacy page, 404 message,
-company footer and console workflow labels. `operator.spec.mjs` pins the new hero.
+Following the owner's portfolio copy rules (2026-12-11: inspiring, not flat;
+no place or nationality taglines; less text, more visual), the public product
+page leads with visuals and short lines:
+
+- Headlines are 2–6 words, for example "See every reading. Approve every move."
+  (was "Inspect with purpose. Keep control explicit.").
+- Each section and card has one short line and an original line icon. The longer
+  honesty and scope text is kept word for word behind native "Learn more"
+  disclosures, so the page stays script-free.
+- A real operator-console report screenshot (synthetic threshold scenario, light
+  and dark WebP at 1× and 2×, lazy-loaded) shows the product. Its provenance is in
+  `public/images/inspection-report.provenance.json`, and the Node proxy serves it
+  from its fixed allowlist.
+- The "synthetic inspection result" text now quotes the scenario the product
+  actually runs (temperature 86 °C against 0–75 °C), not a vibration figure the
+  simulator never produces.
+
+The console empty state reads "Your first inspection awaits." These lines are
+unchanged: the development and simulation badge, the hero illustration caption,
+the privacy page, the 404 message, the company footer and the console workflow
+labels. The public-page browser test now checks that main headlines are at most
+six words and that the screenshot loads; the proxy test checks its bytes.
 
 ## 2026-12-11 — Onesa product lockup — released 2026-12-11
 

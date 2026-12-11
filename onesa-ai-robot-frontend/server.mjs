@@ -73,6 +73,7 @@ export async function handler(req, res) {
     files.set('/favicon.ico','favicon.ico');
     for(const width of [640,1280])files.set('/images/robot-concept-'+width+'.webp','images/robot-concept-'+width+'.webp');
     for(const mode of ['light','dark'])files.set('/images/robot-workspace-example-'+mode+'.png','images/robot-workspace-example-'+mode+'.png');
+    for(const mode of ['light','dark'])for(const width of [731,1462])files.set('/images/inspection-report-'+mode+'-'+width+'.webp','images/inspection-report-'+mode+'-'+width+'.webp');
     for(const file of ['onesa-robot.svg','onesa-robot.ico','onesa-robot-16.png','onesa-robot-32.png','onesa-robot-64.png','onesa-robot-180.png'])files.set('/brand/icons/v1/'+file,'brand/icons/v1/'+file);
     const file = files.get(url.pathname) || (await staticReferenceFiles()).get(url.pathname);
     if (!file) {

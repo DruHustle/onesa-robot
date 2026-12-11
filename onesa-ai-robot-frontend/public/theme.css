@@ -128,3 +128,12 @@ h1,h2,h3{font-weight:600;letter-spacing:-.035em;line-height:1.12}h1{font-size:cl
 .onesa-lockup-product{font-size:.42em;font-weight:400;letter-spacing:.01em}
 .site-header .onesa-lockup-product{color:var(--onesa-lockup-product)}
 .onesa-lockup:focus-visible{outline:3px solid var(--onesa-focus);outline-offset:4px;border-radius:var(--onesa-radius)}
+
+/* Visual-first public page (owner copy rule 2026-12-11): original line icons,
+   a real synthetic product screenshot and detail behind native disclosures. */
+.section-icon{display:block;width:2rem;height:2rem;margin-bottom:12px;fill:none;stroke:var(--onesa-accent);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.product-shot{margin:32px 0 0;max-width:731px;border:1px solid var(--onesa-border);border-radius:var(--onesa-radius);overflow:hidden;background:var(--onesa-canvas)}
+.product-shot img{display:block;width:100%;height:auto}
+.product-shot figcaption{border-top:1px solid var(--onesa-divider);padding:12px 16px;color:var(--onesa-muted);font-size:.85rem;line-height:1.5}
+.learn-more{margin-top:16px}
+.learn-more p{margin:.5rem 0 .75rem}
