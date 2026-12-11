@@ -11,7 +11,7 @@ place. Honesty and legal lines are unchanged: the development and simulation
 badge, intro paragraphs, demonstration-number note, privacy page, 404 message,
 company footer and console workflow labels. `operator.spec.mjs` pins the new hero.
 
-## 2026-12-11 — Onesa product lockup — unreleased
+## 2026-12-11 — Onesa product lockup — released 2026-12-11
 
 Every Robot page header (product, privacy, 404 and console) and the mobile app now
 show the owner's Onesa lockup: the existing Robot mark, `onesa` at weight 800, then
@@ -24,6 +24,21 @@ wordmark scales with the viewport so it stays on one line at 320 pixels and with
 unit tests check the markup and the native mark. Icons, app names, bundle IDs and
 the Auth0 Universal Login header are unchanged. Before/after:
 `docs/engineering/brand/robot-lockup-2026-12-11.png`.
+
+Released through #273 → #274 (staging `4cfa9be`) → #275 (main `b35f5e4`), with
+every check green, including the three-browser frontend suite and the native
+Android and iOS builds. Frontend only: the Oracle VM API stays on `711e931`. The
+Vercel production frontend is CLI deployment `dpl_6RhBjYVYBc8SzJYdja5S2jaF7Aav`,
+built from a clean checkout of `b35f5e4` and promoted; its served `theme.css`,
+`inspection.js`, `app.js` and Robot SVG match that commit byte for byte. Rollback
+is to promote `dpl_6cRwFg8x6Ue5KuPCcvWrQkpgYLGv` (main `4146170`). Live checks
+passed: `/`, `/privacy`, `/console` and the 404 page serve the one lockup and no
+old wordmark, and the public pages remain script-free. `brand-lockup.spec.mjs` and
+`public-reflow.spec.mjs` pass against production in Chromium and WebKit, light and
+dark, at 320 and 1440 pixels and 200% text, with no header axe findings.
+Readiness reports simulation-only production with no physical actuation, and
+anonymous `/auth/me` returns 401. The mobile header ships with the next store
+build, which the owner dispatches.
 
 ## 2026-12-10 — Inspection workflow clarity — released 2026-12-11
 
