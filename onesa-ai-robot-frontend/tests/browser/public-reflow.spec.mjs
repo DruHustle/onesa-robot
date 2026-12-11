@@ -22,8 +22,9 @@ for(const route of ['/','/privacy'])for(const colorScheme of ['light','dark'])te
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   });
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-  const wordmark=await page.locator('.wordmark').boundingBox();
-  expect(wordmark.x+wordmark.width).toBeLessThanOrEqual(width+1);
+  const lockup=await page.locator('.onesa-lockup').boundingBox();
+  expect(lockup.x+lockup.width).toBeLessThanOrEqual(width+1);
+  await expect(page.locator('.onesa-lockup-product')).toBeVisible();
  }
  expect(privateRequests).toBe(0);
 });

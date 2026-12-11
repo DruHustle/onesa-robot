@@ -52,3 +52,23 @@ Native browser-tab light/dark legibility requires actual chrome captures in the
 restricted evidence register. A headless page screenshot does not attest browser chrome.
 The current production source 1638108 predates this icon followup and uses the original
 PNG; do not claim that new source assets or local checks are already deployed.
+
+## Onesa product lockup — 2026-12-11
+
+The owner adopted one lockup for every Onesa product: the product's existing mark,
+then `onesa` in lowercase at weight 800, then the product name in small lowercase
+on the same baseline. Robot reads `[Robot mark] onesa robot` and has one accessible
+name, "Onesa Robot"; its visible parts are hidden from assistive technology.
+
+- Web: `onesa-ai-robot-frontend/scripts/brand-lockup.mjs` is the only definition.
+  Every page header starts with it, and the build fails otherwise. Styles are the
+  `.onesa-lockup` rules in `public/theme.css`. The mark is the pinned
+  `brand/icons/v1/onesa-robot.svg` at about 0.62 of the wordmark size; `robot` is
+  0.42 of it, in Robot teal `#0f766e` on light (5.5:1) and `#a7f3e6` on dark
+  (14:1). The wordmark shrinks with the viewport (`min(2rem, 11vw)`) so it stays on
+  one line at 320 pixels and with 200% text.
+- Mobile: `mobile/BrandLockup.jsx` replaces the plain title. Its mark is a
+  byte-identical copy of `onesa-robot-64.png`, checked by `mobile/brand.test.mjs`.
+- Favicons, app icons, bundle IDs, app names and manifests are unchanged. The Auth0
+  Universal Login header is out of scope: the Free plan cannot change its template.
+

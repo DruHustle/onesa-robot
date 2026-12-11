@@ -1,5 +1,19 @@
 # Engineering changelog
 
+## 2026-12-11 — Onesa product lockup — unreleased
+
+Every Robot page header (product, privacy, 404 and console) and the mobile app now
+show the owner's Onesa lockup: the existing Robot mark, `onesa` at weight 800, then
+a small lowercase `robot` on the same baseline in Robot teal (5.5:1 light, 14:1
+dark). The lockup has one accessible name, "Onesa Robot". The web markup has one
+definition, `scripts/brand-lockup.mjs`, which the build enforces on every page; the
+mobile app uses `BrandLockup.jsx` with a byte-checked copy of the pinned mark. The
+wordmark scales with the viewport so it stays on one line at 320 pixels and with
+200% text. `tests/browser/brand-lockup.spec.mjs` checks this in both appearances;
+unit tests check the markup and the native mark. Icons, app names, bundle IDs and
+the Auth0 Universal Login header are unchanged. Before/after:
+`docs/engineering/brand/robot-lockup-2026-12-11.png`.
+
 ## 2026-12-10 — Inspection workflow clarity — released 2026-12-11
 
 Unknown paths return a script-free Robot "page not found" page with status 404
