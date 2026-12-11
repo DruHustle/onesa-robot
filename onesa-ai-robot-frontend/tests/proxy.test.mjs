@@ -99,6 +99,11 @@ test('proxy preserves auth boundaries, strips unrelated secrets and rejects open
     assert.equal(image.status,200);assert.equal(image.headers.get('content-type'),'image/png');
     assert.deepEqual(Buffer.from(await image.arrayBuffer()),await readFile('dist/images/robot-workspace-example-'+mode+'.png'));
   }
+  for(const mode of ['light','dark'])for(const width of [731,1462]){
+    const image=await fetch('http://127.0.0.1:3439/images/inspection-report-'+mode+'-'+width+'.webp');
+    assert.equal(image.status,200);assert.equal(image.headers.get('content-type'),'image/webp');
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()),await readFile('dist/images/inspection-report-'+mode+'-'+width+'.webp'));
+  }
   assert.equal((await fetch('http://127.0.0.1:3439/images/robot-workspace-example-private.png')).status,404);
   const catalog=JSON.parse(await readFile('dist/models/nvidia/manifest.json','utf8'));
   for(const asset of catalog.assets){
