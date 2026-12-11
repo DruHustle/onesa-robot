@@ -1,5 +1,16 @@
 # Engineering changelog
 
+## 2026-12-11 — Inspiring product copy — unreleased
+
+Following the owner's portfolio copy rule (2026-12-11), the public product page's
+hero, section eyebrows and headings, card headings and meta description, and the
+console's empty-state heading, now read as short, inspiring lines. For example,
+"Inspect with purpose. Keep control explicit." became "See every reading. Approve
+every move." Every new line stays true to the implemented simulator and names no
+place. Honesty and legal lines are unchanged: the development and simulation
+badge, intro paragraphs, demonstration-number note, privacy page, 404 message,
+company footer and console workflow labels. `operator.spec.mjs` pins the new hero.
+
 ## 2026-12-11 — Onesa product lockup — unreleased
 
 Every Robot page header (product, privacy, 404 and console) and the mobile app now
