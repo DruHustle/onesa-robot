@@ -14,7 +14,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from release import command, require, sha256
+from release import GOOGLE_PLAY_WIF, command, google_play_auth_mode, require, sha256
 
 APPLE = "https://api.appstoreconnect.apple.com"
 GOOGLE = "https://androidpublisher.googleapis.com"
@@ -73,6 +73,13 @@ def jwt(header, claims, key, *, ec=False):
 
 
 def google_token(private):
+    if google_play_auth_mode() == GOOGLE_PLAY_WIF:
+        # Minted by the pinned GitHub OIDC action after build/sign/source checks.
+        # A configured federation route must never fall back to a JSON key.
+        token = os.environ.get("GOOGLE_PLAY_ACCESS_TOKEN", "")
+        require(0 < len(token) <= 8192 and re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", token),
+                "Missing or invalid GOOGLE_PLAY_ACCESS_TOKEN from the Google federation step")
+        return token
     try:
         account = json.loads(os.environ["GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"])
     except (ValueError, KeyError):
@@ -243,9 +250,11 @@ def upload(config, record, platform, work, *, source_digest):
             and receipt.get("distribution") == "signed-not-uploaded", "Signed artifact/receipt changed before upload")
     with tempfile.TemporaryDirectory(prefix="provider-credential-", dir=work) as directory:
         private = Path(directory)
+        # Obtain provider access before recording that an upload has started.
+        google_access = google_token(private) if platform == "android" else None
         receipt["distribution"] = "upload-started-outcome-unknown"
         receipt_file.write_text(json.dumps(receipt, indent=2) + "\n")
-        result = upload_google(record, artifact, google_token(private)) if platform == "android" else upload_apple(record, artifact, private)
+        result = upload_google(record, artifact, google_access) if platform == "android" else upload_apple(record, artifact, private)
     receipt.update(result)
     receipt_file.write_text(json.dumps(receipt, indent=2) + "\n")
     print(result["distribution"], record["appId"], record["version"], "build", record["buildNumber"])
