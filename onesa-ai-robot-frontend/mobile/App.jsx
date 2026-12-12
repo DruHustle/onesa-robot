@@ -65,6 +65,8 @@ export default function App() {
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {!!message && <Text accessibilityRole="alert" style={styles.verified}>{message}</Text>}
     {!account ? <>
+      <Text accessibilityRole="header" style={styles.heading}>Sign in to Robot</Text>
+      <Text style={styles.muted}>One Onesa account for every Onesa product. Robot checks your access each time you sign in.</Text>
       <Button title="Sign in with Onesa" disabled={busy || registering} onPress={()=>{void model.current?.connect(true);}} />
       <Button title="Create an Onesa account" disabled={busy || registering} onPress={()=>{void register("user");}} />
       <Button title="Request administrator access" disabled={busy || registering} onPress={()=>{void register("admin");}} />

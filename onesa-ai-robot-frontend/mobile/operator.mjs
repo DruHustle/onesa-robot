@@ -6,6 +6,7 @@ const TERMINAL = new Set(['completed', 'cancelled']);
 const RETURN_KEY = 'robot-task-return-v1';
 const SIGNED_OUT_KEY = 'robot-signed-out-v1';
 const FRESH_MS = 1500;
+const STORAGE_UNAVAILABLE = 'Secure storage on this device is unavailable. Unlock the device and try again.';
 
 export function taskLink(value) {
   try {
@@ -60,6 +61,12 @@ export function createOperator({api = call, openBrowser, storage, uuid,
   let target = null, observedAt = -Infinity, stopOwner = null;
   let stopWarning = '', verifiedStop = false;
   let writes = Promise.resolve();
+  // Native keychain errors carry implementation detail; people see one plain sentence.
+  const secure = method => async (...args) => {
+    try { return await storage[method](...args); }
+    catch { throw Error(STORAGE_UNAVAILABLE); }
+  };
+  const vault = {get:secure('get'), set:secure('set'), remove:secure('remove')};
 
   function publish(patch) { if (alive) { state = {...state, ...patch}; changed(snapshot()); } }
   function snapshot() {
@@ -75,7 +82,7 @@ export function createOperator({api = call, openBrowser, storage, uuid,
   }
   function persist(key, value) {
     // Serialize secure writes so a late selection cannot overwrite logout cleanup.
-    writes = writes.catch(() => {}).then(() => value === null ? storage.remove(key) : storage.set(key, value));
+    writes = writes.catch(() => {}).then(() => value === null ? vault.remove(key) : vault.set(key, value));
     return writes;
   }
   function cancelTimer() { if (timer !== null) unschedule(timer); timer = null; }
@@ -86,9 +93,9 @@ export function createOperator({api = call, openBrowser, storage, uuid,
     staleTimer = null;
     publish({available:false, observation:null, message:''});
   }
-  function signedOut(message) {
+  function signedOut(message, quiet = false) {
     generation++; invalidate(); cancelTimer();
-    publish({account:null, items:[], selected:null, error:message || 'Sign in to continue.'});
+    publish({account:null, items:[], selected:null, error:quiet ? '' : message || 'Sign in to continue.'});
   }
   function fail(error) {
     invalidate();
@@ -187,7 +194,10 @@ export function createOperator({api = call, openBrowser, storage, uuid,
       await persist(SIGNED_OUT_KEY, null);
       if (owner !== generation || !alive) return;
       publish({account:user, items:[], selected:null, message:stepUp ? 'MFA confirmed. Review and confirm the current operation again.' : ''});
-    } catch (error) { if (owner === generation) { signedOut(error.message); } }
+    } catch (error) {
+      // No saved session at launch is the normal signed-out state, not an error.
+      if (owner === generation) signedOut(error.message, !interactive && error?.status === 401);
+    }
     finally {
       authentication = false; publish({busy:Boolean(mutation)});
       await fresh();
@@ -197,13 +207,13 @@ export function createOperator({api = call, openBrowser, storage, uuid,
     try {
       // Old clients stored an unbound CSRF token. Never migrate it by display name.
       await persist('csrf', null);
-      const saved = await storage.get(RETURN_KEY);
+      const saved = await vault.get(RETURN_KEY);
       if (saved) {
         try { const value = JSON.parse(saved); if (TASK.test(value.id) && ACCOUNT.test(value.owner)) target = value; }
         catch { /* Invalid encrypted return state conveys no authority. */ }
       }
       if (url) await link(url);
-      if (await storage.get(SIGNED_OUT_KEY)) return;
+      if (await vault.get(SIGNED_OUT_KEY)) return;
       await connect(false);
     } catch (error) { fail(error); }
   }

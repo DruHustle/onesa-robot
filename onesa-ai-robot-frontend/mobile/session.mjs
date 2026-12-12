@@ -150,5 +150,14 @@ export async function signIn(openBrowser, api = call, {stepUp = false, csrf} = {
       back.searchParams.getAll('state').length !== 1 || back.searchParams.get('state') !== state ||
       back.searchParams.getAll('code').length !== 1 || !back.searchParams.get('code') ||
       back.searchParams.has('error')) throw Error('Sign-in could not be confirmed. Start again.');
-  return api(AUTH + '/mobile/exchange', {method:'POST',body:{state, code:back.searchParams.get('code')}});
+  try {
+    return await api(AUTH + '/mobile/exchange', {method:'POST',body:{state, code:back.searchParams.get('code')}});
+  } catch (error) {
+    // The browser part already finished, so a refused exchange is not an expired
+    // session. Use the web console's wording for the same outcome.
+    if (error?.status !== 401) throw error;
+    const failed = Error('Sign-in could not be completed. Please start again.');
+    failed.status = 401;
+    throw failed;
+  }
 }

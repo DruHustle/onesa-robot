@@ -6,6 +6,10 @@
 
 ## 2026-12-11
 
+- The Robot product page now leads with pictures and short lines: a real
+  report from the simulator, simple icons on every card, and headlines such as
+  "See every reading. Approve every move." The full details are one click
+  away under "Learn more".
 - Robot pages now carry the Onesa product lockup: the Robot mark, "onesa"
   and a small "robot", the same on every page in light and dark mode. It stays
   on one line on narrow phones and with enlarged text.
