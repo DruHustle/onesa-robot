@@ -5,7 +5,7 @@ import json
 import re
 import time
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import quote_plus, urlencode
 from uuid import UUID
 
 import httpx
@@ -21,8 +21,16 @@ def rejected() -> IdentityError:
     return IdentityError("identity_rejected", "Your Onesa session is no longer valid")
 
 
-def authorize(config: IdentityConfig, params: dict[str, str], reauthenticate: bool) -> str:
-    params = {**params, "scope": "openid email profile", "audience": config.audience}
+REFRESH_TOKEN = re.compile(r"[A-Za-z0-9._~+/=-]{20,4096}")
+
+
+def authorize(
+    config: IdentityConfig, params: dict[str, str], reauthenticate: bool, offline: bool = False
+) -> str:
+    # offline_access asks the provider for a rotating refresh token that Robot
+    # keeps in server memory only, so a session can outlive one 300 s token.
+    scope = "openid email profile offline_access" if offline else "openid email profile"
+    params = {**params, "scope": scope, "audience": config.audience}
     if reauthenticate:
         params["acr_values"] = MFA_ACR
     return config.issuer + "authorize?" + urlencode(params)
@@ -159,6 +167,34 @@ def validate(config: IdentityConfig, packed: str, nonce: str | None = None) -> I
 def exchange(
     config: IdentityConfig, code: str, verifier: str, nonce: str, client: httpx.Client | None = None
 ) -> str:
+    return exchange_tokens(config, code, verifier, nonce, client)[0]
+
+
+def _refresh_token(data: dict[str, Any], *, required: bool) -> str | None:
+    value = data.get("refresh_token")
+    if value is None and not required:
+        return None
+    if not isinstance(value, str) or not REFRESH_TOKEN.fullmatch(value):
+        raise rejected()
+    return value
+
+
+def _pack(config: IdentityConfig, data: dict[str, Any]) -> str:
+    if str(data.get("token_type", "")).lower() != "bearer":
+        raise rejected()
+    packed = json.dumps(
+        {k: data.get(k) for k in ("access_token", "id_token")}, separators=(",", ":")
+    )
+    # Preserve the existing encrypted-token column bound; fail before writing any session.
+    if len(packed.encode()) > 5900:
+        raise rejected()
+    return packed
+
+
+def exchange_tokens(
+    config: IdentityConfig, code: str, verifier: str, nonce: str, client: httpx.Client | None = None
+) -> tuple[str, str | None]:
+    """Return the validated token pair and, when offline access was granted, its refresh token."""
     if not code or len(code) > 4096 or not re.fullmatch(r"[A-Za-z0-9_-]{40,128}", verifier):
         raise rejected()
     data = _request(
@@ -172,13 +208,60 @@ def exchange(
         },
         client=client,
     )
-    if str(data.get("token_type", "")).lower() != "bearer":
-        raise rejected()
-    packed = json.dumps(
-        {k: data.get(k) for k in ("access_token", "id_token")}, separators=(",", ":")
-    )
-    # Preserve the existing encrypted-token column bound; fail before writing any session.
-    if len(packed.encode()) > 5900:
-        raise rejected()
+    packed = _pack(config, data)
     validate(config, packed, nonce)
-    return packed
+    return packed, _refresh_token(data, required=False)
+
+
+def refresh(
+    config: IdentityConfig, token: str, client: httpx.Client | None = None
+) -> tuple[str, str]:
+    """Exchange a rotating refresh token for a new validated pair and its successor.
+
+    The provider re-runs its sign-in rules for every exchange, so a removed grant
+    or blocked account ends the session at the next renewal.
+    """
+    if not isinstance(token, str) or not REFRESH_TOKEN.fullmatch(token):
+        raise rejected()
+    data = _request(
+        config,
+        "oauth/token",
+        # Identity re-checks this product's grant for every exchange.
+        data={
+            "grant_type": "refresh_token",
+            "refresh_token": token,
+            "onesa_product": config.product,
+        },
+        client=client,
+    )
+    packed = _pack(config, data)
+    validate(config, packed)
+    successor = _refresh_token(data, required=True)
+    if successor is None or successor == token:
+        raise rejected()  # Rotation is required; never keep renewing with one token.
+    return packed, successor
+
+
+def revoke_refresh(config: IdentityConfig, token: str, client: httpx.Client | None = None) -> bool:
+    """Best-effort provider revocation of one refresh token; never raises."""
+    if not isinstance(token, str) or not REFRESH_TOKEN.fullmatch(token):
+        return False
+    own_client = client is None
+    connection = client or httpx.Client(timeout=httpx.Timeout(5.0), follow_redirects=False)
+    try:
+        response = connection.post(
+            config.issuer + "oauth/revoke",
+            data={"token": token, "token_type_hint": "refresh_token"},
+            auth=httpx.BasicAuth(
+                quote_plus(config.client_id, safe=""), quote_plus(config.client_secret, safe="")
+            ),
+            headers={"Accept": "application/json"},
+            follow_redirects=False,
+            timeout=5.0,
+        )
+        return response.status_code == 200
+    except httpx.HTTPError:
+        return False
+    finally:
+        if own_client:
+            connection.close()
