@@ -81,13 +81,15 @@ async function startIdentity(stepUp=false){
   else window.location.assign(target.href);
  }catch(error){notice(error.message);if(button)button.disabled=false;}
 }
+const settingsUnavailable='Sign-in settings are temporarily unavailable. Refresh this page to try again.';
+let identityConfigured=false;
 async function configureIdentity(){
  const localForm=byId('login-form'),central=byId('onesa-sign-in'),button=byId('onesa-sign-in-button');
  localForm.hidden=!localSimulator;
  if(!localSimulator){central.hidden=false;button.disabled=true;}
  if(typeof client.identityConfig!=='function')return;
  try{
-  const value=await client.identityConfig();identityEnabled=value.enabled===true;
+  const value=await client.identityConfig();identityConfigured=true;if(byId('notice').textContent===settingsUnavailable)notice('');identityEnabled=value.enabled===true;
   if(!identityEnabled&&!localSimulator)notice('Shared sign-in is not connected. Reload to retry or open Company Portal.');
   if(identityEnabled){
    const account=new URL(value.account_url);
@@ -109,8 +111,11 @@ async function configureIdentity(){
    const messages={access:'Your Onesa account cannot use Robot yet. Verify your email, or request Robot access from account settings.',unavailable:'Sign-in is temporarily unavailable. Please try again.',failed:'Sign-in could not be completed. Please start again.'};
    if(messages[outcome]){notice(messages[outcome]);window.history.replaceState(null,'','/console');}
   }
- }catch{notice('Sign-in settings are temporarily unavailable. Refresh this page to try again.');}
+ }catch{if(!suspended)notice(settingsUnavailable);}
 }
+// A page hidden while it loads cancels its requests; ask for sign-in settings
+// again when it returns instead of leaving Sign in disabled until a refresh.
+function resumeRequests(){suspended=false;if(!identityConfigured)void configureIdentity();restoreSession();}
 byId('onesa-sign-in-button')?.addEventListener('click',()=>void startIdentity());
 byId('onesa-confirm-identity')?.addEventListener('click',()=>void startIdentity(true));
 void configureIdentity();
@@ -370,7 +375,7 @@ function restoreSession({initial=false}={}){
 function suspendRequests(){clearPhysicalPermission();inspector.stale();setObservationReady(false);suspended=true;generation++;clearInterval(timer);client.cancelPending();polling=null;}
 window.addEventListener('beforeunload',suspendRequests);
 window.addEventListener('pagehide',suspendRequests);
-window.addEventListener('pageshow',event=>{if(event.persisted){suspended=false;restoreSession();}});
+window.addEventListener('pageshow',event=>{if(event.persisted)resumeRequests();});
 setObservationReady(false);
 byId('login-submit').disabled=false;
 const entryFallback=byId('account-entry-fallback');
@@ -379,4 +384,4 @@ if(entryFallback)entryFallback.hidden=true;
 // Logout, explicit rejection and later session expiry still clear all passwords.
 restoreSession({initial:true});
 
-document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendRequests();else if(suspended){suspended=false;restoreSession();}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendRequests();else if(suspended)resumeRequests();});

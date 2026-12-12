@@ -81,6 +81,12 @@ class Settings(BaseSettings):
         default=SecretStr(""), validation_alias="ONESA_IDENTITY_CLIENT_SECRET"
     )
     identity_callback_url: str = Field(default="", validation_alias="ONESA_IDENTITY_CALLBACK_URL")
+    # Server-side renewal with rotating refresh tokens (managed identity only).
+    # session_seconds becomes the idle window; this is the absolute cap.
+    identity_renewal_enabled: bool = Field(default=False, validation_alias="ONESA_IDENTITY_RENEWAL")
+    identity_session_max_seconds: int = Field(
+        default=28800, ge=900, le=28800, validation_alias="ONESA_IDENTITY_SESSION_MAX_SECONDS"
+    )
 
     @model_validator(mode="after")
     def safe_runtime(self):
@@ -142,6 +148,10 @@ class Settings(BaseSettings):
             or url.scheme != "https"
         ):
             raise ValueError("Browser sign-out requires managed Onesa identity and an HTTPS app")
+        if self.identity_renewal_enabled and (
+            not self.identity_enabled or not self.identity_audience
+        ):
+            raise ValueError("Session renewal requires managed Onesa identity")
         if self.identity_enabled:
             if self.identity_callback_url != (
                 self.public_origin + "/api/v1/auth/identity/callback"
@@ -233,6 +243,14 @@ class IdentityFlow:
 class IdentitySession:
     access_token: str = field(repr=False)
     principal: identity.Identity
+    # Memory only: never stored, logged or sent to a browser. Restart drops it.
+    refresh_token: str | None = field(default=None, repr=False)
+    started: float = field(default_factory=time.time)
+    renewal: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
+
+
+# Renew a managed access token this many seconds before it expires.
+RENEW_BEFORE_SECONDS = 60
 
 
 class MissionConfirmation(Confirmation):
@@ -1137,6 +1155,62 @@ def create_app(
         except VerificationBusy:
             raise HTTPException(429, "Password verification busy; retry later") from None
 
+    revocations: set[asyncio.Task[bool]] = set()
+
+    def discard_refresh_token(token: str | None) -> None:
+        # Best effort: if the provider is unreachable its own idle (15 min) and
+        # absolute limits still retire the token, which never left this process.
+        if not token or identity_config is None:
+            return
+        from robot_api.managed_oidc import revoke_refresh
+
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        task = loop.create_task(asyncio.to_thread(revoke_refresh, identity_config, token))
+        revocations.add(task)
+        task.add_done_callback(revocations.discard)
+
+    def forget_refresh(linked: IdentitySession | None) -> None:
+        if linked is not None and linked.refresh_token:
+            token, linked.refresh_token = linked.refresh_token, None
+            discard_refresh_token(token)
+
+    async def renew(sim: State, key: str, linked: IdentitySession, owner: str, seen: str) -> None:
+        """Rotate this session's managed token pair before it expires.
+
+        One renewal runs per session at a time, because the provider treats a
+        reused rotating token as theft and revokes the whole family.
+        """
+        from robot_api.managed_oidc import refresh
+
+        if identity_config is None:
+            raise identity.IdentityError("identity_rejected", "Sign in again")
+        async with linked.renewal:
+            if sim.identity_sessions.get(key) is not linked or not linked.refresh_token:
+                raise identity.IdentityError("identity_rejected", "Sign in again")
+            if linked.access_token != seen:
+                return  # A concurrent request already renewed this session.
+            if time.time() >= linked.started + config.identity_session_max_seconds:
+                raise identity.IdentityError("identity_rejected", "Sign in again")
+            try:
+                packed, successor = await asyncio.to_thread(
+                    refresh, identity_config, linked.refresh_token
+                )
+            except identity.IdentityError as error:
+                if error.status == 503 and time.time() < linked.principal.expires_at:
+                    return  # Keep the still-valid token; a later request retries.
+                if error.status != 503:
+                    linked.refresh_token = None  # Refused: never present it again.
+                raise
+            principal = await asyncio.to_thread(identity.validate_session, identity_config, packed)
+            if sim.identity_sessions.get(key) is not linked or identity_owner(principal) != owner:
+                discard_refresh_token(successor)
+                raise identity.IdentityError("identity_rejected", "Sign in again")
+            linked.access_token, linked.refresh_token = packed, successor
+            linked.principal = principal
+
     def remove_session(sim: State, key: str) -> IdentitySession | None:
         sim.inspection_contexts = {
             identifier: value
@@ -1153,7 +1227,9 @@ def create_app(
             sim.cancel("session_revoked", stop=True)
         sim.db.execute("DELETE FROM sessions WHERE token=?", (key,))
         sim.db.commit()
-        return sim.identity_sessions.pop(key, None)
+        linked = sim.identity_sessions.pop(key, None)
+        forget_refresh(linked)
+        return linked
 
     def identity_owner(principal: identity.Identity) -> str:
         # Email is a display/contact attribute, never an account-linking key.
@@ -1197,7 +1273,7 @@ def create_app(
             "SELECT * FROM sessions WHERE token=? AND expires>?", (key, time.time())
         ).fetchone()
         if row is None:
-            sim.identity_sessions.pop(key, None)
+            forget_refresh(sim.identity_sessions.pop(key, None))
             raise HTTPException(401, "Sign in required")
         if request.method != "GET" and not secrets.compare_digest(
             request.headers.get("x-csrf-token", ""), row["csrf"]
@@ -1226,6 +1302,11 @@ def create_app(
             if identity_role(linked.principal) == "administrator":
                 sim.block_physical_permission()
         try:
+            if (
+                linked.refresh_token
+                and time.time() >= linked.principal.expires_at - RENEW_BEFORE_SECONDS
+            ):
+                await renew(sim, key, linked, row["name"], linked.access_token)
             principal = await asyncio.to_thread(
                 identity.validate_session, identity_config, linked.access_token
             )
@@ -1252,6 +1333,17 @@ def create_app(
         if current is None or sim.identity_sessions.get(key) is not linked:
             raise HTTPException(401, "Sign in required")
         linked.principal = principal
+        if linked.refresh_token:
+            extended = min(
+                time.time() + config.session_seconds,
+                linked.started + config.identity_session_max_seconds,
+            )
+            if extended - row["expires"] > 30:
+                sim.db.execute(
+                    "UPDATE sessions SET expires=? WHERE token=? AND expires>?",
+                    (extended, key, time.time()),
+                )
+                sim.db.commit()
         current_role = identity_role(principal)
         if current_role != "administrator" and sim.physical_permission_owner == key:
             sim.block_physical_permission()
@@ -1494,7 +1586,12 @@ def create_app(
         )
         return {
             "authorization_url": identity.authorization_url(
-                identity_config, state_value, nonce, verifier, reauthenticate=value.step_up
+                identity_config,
+                state_value,
+                nonce,
+                verifier,
+                reauthenticate=value.step_up,
+                offline=config.identity_renewal_enabled,
             )
         }
 
@@ -1571,17 +1668,19 @@ def create_app(
             return response
         del sim.identity_flows[token_hash(state_value)]
         access_token: str | None = None
+        refresh_token: str | None = None
         try:
             if identity_config.audience:
-                from robot_api.managed_oidc import exchange
+                from robot_api.managed_oidc import exchange_tokens
 
-                access_token = await asyncio.to_thread(
-                    exchange,
+                packed, refresh_token = await asyncio.to_thread(
+                    exchange_tokens,
                     identity_config,
                     code,
                     flow.verifier,
                     flow.nonce,
                 )
+                access_token = packed
             else:
                 access_token = await asyncio.to_thread(
                     identity.exchange_code,
@@ -1609,7 +1708,7 @@ def create_app(
             for row in sim.db.execute(
                 "SELECT token FROM sessions WHERE expires<=?", (time.time(),)
             ):
-                sim.identity_sessions.pop(row["token"], None)
+                forget_refresh(sim.identity_sessions.pop(row["token"], None))
             sim.db.execute("DELETE FROM sessions WHERE expires<=?", (time.time(),))
             owner = identity_owner(principal)
             count = sim.db.execute("SELECT count(*) FROM sessions").fetchone()[0]
@@ -1625,11 +1724,28 @@ def create_app(
             if count >= 100 or owned >= 5:
                 raise identity.IdentityError("identity_busy", "Session limit reached", 429)
             token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
-            expires = min(time.time() + config.session_seconds, principal.expires_at)
+            # The provider refuses refreshes for administrators, whose access needs
+            # MFA from the last 300 s, so their sessions keep the token's lifetime.
+            renewable = (
+                config.identity_renewal_enabled
+                and refresh_token is not None
+                and identity_role(principal) != "administrator"
+            )
+            if not renewable:
+                discard_refresh_token(refresh_token)
+                refresh_token = None
+            expires = (
+                time.time() + config.session_seconds
+                if renewable
+                else min(time.time() + config.session_seconds, principal.expires_at)
+            )
             key = token_hash(token)
             sim.db.execute("INSERT INTO sessions VALUES(?,?,?,?)", (key, csrf, expires, owner))
             sim.db.commit()
-            sim.identity_sessions[key] = IdentitySession(access_token, principal)
+            sim.identity_sessions[key] = IdentitySession(
+                access_token, principal, refresh_token if renewable else None
+            )
+            refresh_token = None  # Owned by the session from here on.
             if flow.replaced_session:
                 previous = remove_session(sim, flow.replaced_session)
                 if previous:
@@ -1640,13 +1756,20 @@ def create_app(
             response.set_cookie(
                 "robot_session",
                 token,
-                max_age=max(1, int(expires - time.time())),
+                # A renewable session's server row enforces idle and absolute
+                # limits; the cookie only has to outlive them.
+                max_age=(
+                    config.identity_session_max_seconds
+                    if renewable
+                    else max(1, int(expires - time.time()))
+                ),
                 httponly=True,
                 secure=config.public_origin.startswith("https:"),
                 samesite="strict",
                 path="/api/v1",
             )
         except identity.IdentityError as error:
+            discard_refresh_token(refresh_token)
             if access_token:
                 with contextlib.suppress(identity.IdentityError):
                     await asyncio.to_thread(identity.revoke_session, identity_config, access_token)

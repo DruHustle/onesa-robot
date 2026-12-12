@@ -63,6 +63,30 @@ test('restoration discards unbound legacy CSRF; identity has no display-name fal
   f.model.dispose();
 });
 
+test('unavailable secure storage shows one plain sentence, never native error text', async () => {
+  const failing = async () => { throw Error("FunctionCallException: Calling the 'getValueWithKeyAsync' function has failed"); };
+  const f=fixture({storage:{get:failing,set:failing,remove:failing}});
+  await f.model.start();
+  const {account,error} = f.model.snapshot();
+  assert.equal(account,null);
+  assert.equal(error,'Secure storage on this device is unavailable. Unlock the device and try again.');
+  assert.equal(f.seen.length,0);
+  f.model.dispose();
+});
+
+test('a launch without a session is signed out quietly; a session ending in use says so', async () => {
+  const expired = () => { const error = Error('Sign in to continue.'); error.status = 401; throw error; };
+  const first=fixture(); first.intercept(path=>path === '/auth/me' ? expired() : undefined);
+  await first.model.start();
+  assert.equal(first.model.snapshot().account,null); assert.equal(first.model.snapshot().error,'');
+  first.model.dispose();
+  const using=fixture(); await using.ready(); assert.ok(using.model.snapshot().account);
+  using.intercept(path=>path === '/status' ? expired() : undefined);
+  await using.model.refresh();
+  assert.equal(using.model.snapshot().account,null); assert.equal(using.model.snapshot().error,'Sign in to continue.');
+  using.model.dispose();
+});
+
 test('current task and whole-body observations gate reset, proposal and approval', async () => {
   const f=fixture(); await f.model.start();
   assert.equal(f.model.snapshot().canReset,true); assert.equal(f.model.snapshot().canPropose,false);

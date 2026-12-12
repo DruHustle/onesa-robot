@@ -121,7 +121,13 @@ def new_transaction() -> tuple[str, str, str]:
 
 
 def authorization_url(
-    config: IdentityConfig, state: str, nonce: str, verifier: str, *, reauthenticate: bool = False
+    config: IdentityConfig,
+    state: str,
+    nonce: str,
+    verifier: str,
+    *,
+    reauthenticate: bool = False,
+    offline: bool = False,
 ) -> str:
     if not all(re.fullmatch(r"[A-Za-z0-9_-]{40,128}", item) for item in (state, nonce, verifier)):
         raise ValueError("Invalid server-generated identity transaction")
@@ -141,7 +147,7 @@ def authorization_url(
     if config.audience:
         from robot_api.managed_oidc import authorize
 
-        return authorize(config, params, reauthenticate)
+        return authorize(config, params, reauthenticate, offline)
     return config.issuer + "/auth?" + urlencode(params)
 
 
