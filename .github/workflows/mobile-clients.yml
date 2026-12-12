@@ -4,14 +4,14 @@ on:
     paths:
       - 'onesa-ai-robot-frontend/mobile/**'
       - '.github/workflows/mobile-clients.yml'
+      - '.github/workflows/mobile-internal-release.yml'
+      - '.github/mobile-release.json'
+      - 'scripts/mobile_release/**'
   push:
     branches:
       - dev
       - staging
       - main
-    paths:
-      - 'onesa-ai-robot-frontend/mobile/**'
-      - '.github/workflows/mobile-clients.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -104,7 +104,7 @@ jobs:
           adb -s emulator-5564 shell wm dismiss-keyguard
           timeout 90 adb -s emulator-5564 install --no-streaming "$RUNNER_TEMP/native/internal-test.apk"
           timeout 45 adb -s emulator-5564 shell am start -W -n eu.onesa.robot/.MainActivity
-          for attempt in $(seq 1 24); do
+          for ((attempt=1; attempt<=24; attempt++)); do
             if timeout 15 adb -s emulator-5564 shell uiautomator dump /sdcard/onesa-screen.xml >/dev/null &&
                timeout 10 adb -s emulator-5564 pull /sdcard/onesa-screen.xml "$RUNNER_TEMP/screen.xml" >/dev/null &&
                grep -qi 'sign in with onesa' "$RUNNER_TEMP/screen.xml" && grep -q 'package="eu.onesa.robot"' "$RUNNER_TEMP/screen.xml"; then exit 0; fi

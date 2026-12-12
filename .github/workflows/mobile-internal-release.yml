@@ -16,18 +16,18 @@ on:
   workflow_dispatch:
     inputs:
       source_sha:
-        description: Exact reviewed current-main commit (40 lowercase hex characters)
+        description: Exact reviewed main SHA for publication. Validation uses the current main revision by default.
         type: string
-        required: true
+        required: false
       build_number:
-        description: Explicit unused positive store build counter; marketing version stays in source
+        description: Unused positive build number for publication. Leave empty for validation.
         type: string
-        required: true
+        required: false
       platform:
-        description: Internal destination
+        description: Validate without signing, or explicitly select an internal release destination
         type: choice
-        options: [both, android, ios]
-        default: both
+        options: [validate, both, android, ios]
+        default: validate
         required: true
       play_console_reviewed:
         description: Play Console checked for this dispatch; no unrelated ready-for-review changes or concurrent writers
@@ -57,6 +57,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.11'
       - name: Require a fresh Google Play Console observation
         if: github.event_name == 'workflow_dispatch' && (inputs.platform == 'both' || inputs.platform == 'android')
         env:
@@ -73,8 +76,14 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24.22.1'
+      - name: Check independent product CI for current main without store credentials
+        if: github.event_name == 'workflow_dispatch' && inputs.platform == 'validate'
+        env:
+          RELEASE_SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/mobile_release/release.py validate --source-sha "$RELEASE_SOURCE_SHA"
       - name: Verify reviewed dispatch source
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.platform != 'validate'
         env:
           RELEASE_SOURCE_SHA: ${{ inputs.source_sha }}
           RELEASE_BUILD_NUMBER: ${{ inputs.build_number }}
@@ -99,6 +108,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.11'
       - name: Recheck exact main source
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -171,6 +183,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.11'
       - name: Recheck exact main source
         env:
           GITHUB_TOKEN: ${{ github.token }}

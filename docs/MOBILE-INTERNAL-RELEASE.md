@@ -2,7 +2,16 @@
 
 The repository owns `.github/workflows/mobile-internal-release.yml` and its local
 `scripts/mobile_release/` implementation. Pull requests run credential-free native
-source and release-contract checks. Publication is an explicit `workflow_dispatch`
+source and release-contract checks.
+
+For a read-only preflight, select **Run workflow** on `main` and leave the platform
+at **validate**. Leave the source and build number empty. The job verifies the
+independent product checks on current main and runs native source and release
+contract tests. It never enters a signing environment or uploads to a store. An
+optional full SHA must match current main. This result excludes signing, store
+access and installation testing.
+
+To publish internally, explicitly choose a destination in `workflow_dispatch`
 on **current main**, with the exact reviewed `source_sha`, a deliberately chosen
 unused positive `build_number`, and `android`, `ios`, or `both`.
 
@@ -46,6 +55,11 @@ only to its named generated project inputs or explicit version counters. All oth
 tracked changes, staged changes and unexpected untracked source block signing or
 upload. The signed receipt binds the prepared-source snapshot digest as well as
 the artifact digest; the previous unconditional dirty-tree exception is absent.
+
+The Android build clears template signing before the Android plugin locks its
+release configuration. The signer still rejects pre-signed bundles. Both native
+packages must contain a nonempty JavaScript bundle with the expected product
+origin marker. Installed sign-in and connectivity need separate checks.
 
 ## Existing identity
 

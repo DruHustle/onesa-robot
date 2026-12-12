@@ -172,7 +172,64 @@ class PackagedPayloadTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 release.inspect_ios_payload(app, {"framework": "expo"})
             (app / "main.jsbundle").write_bytes(b"synthetic hermes payload")
+            with self.assertRaisesRegex(ValueError, "origin missing"):
+                release.inspect_ios_payload(app, {"framework": "expo"})
+            (app / "main.jsbundle").write_bytes(b"synthetic https://robot.onesa.eu payload")
             release.inspect_ios_payload(app, {"framework": "expo"})
+
+    def test_android_payload_fails_before_signing_on_empty_or_unrelated_app(self):
+        config = release.load_config()
+        record = {"version": "1.0.2", "buildNumber": "9"}
+        manifest = (
+            '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
+            'package="' + config["appId"] + '" android:versionName="1.0.2" android:versionCode="9">'
+            '<uses-sdk android:targetSdkVersion="36"/><application/></manifest>'
+        ).encode()
+        with tempfile.TemporaryDirectory() as directory, patch.dict(release.os.environ, {"BUNDLETOOL_JAR": "fixture"}):
+            bundle = Path(directory) / "fixture.aab"
+            for payload, reason in [(b"", "Standalone JavaScript missing"), (b"unrelated", "origin missing"),
+                                    (b"https://robot.onesa.eu", "ARM64 native payload missing")]:
+                with self.subTest(reason=reason), release.zipfile.ZipFile(bundle, "w") as archive:
+                    archive.writestr("base/assets/index.android.bundle", payload)
+                with patch("release.command", return_value=manifest), self.assertRaisesRegex(ValueError, reason):
+                    release.inspect_aab(bundle, config, record, unsigned=True)
+
+    def test_validation_needs_current_main_checks_and_never_uses_store_credentials(self):
+        sha = "b" * 40
+        with patch("sys.argv", ["release", "validate", "--source-sha", sha]), \
+                patch("release.check_source") as check, patch("release.preflight") as preflight, \
+                patch("release.write_context") as prepare, patch("upload.upload") as upload:
+            release.main()
+            check.assert_called_once_with(release.load_config(), sha)
+            preflight.assert_not_called()
+            prepare.assert_not_called()
+            upload.assert_not_called()
+            check.side_effect = ValueError("unsuccessful CI")
+            with self.assertRaisesRegex(ValueError, "unsuccessful CI"):
+                release.main()
+
+    def test_dispatch_defaults_to_validation_and_publication_requires_a_build_number(self):
+        workflow = (release.ROOT / ".github/workflows/mobile-internal-release.yml").read_text()
+        self.assertIn("options: [validate, both, android, ios]\n        default: validate", workflow)
+        self.assertIn("inputs.platform == 'validate'", workflow)
+        self.assertIn("inputs.platform != 'validate'", workflow)
+        qualify = workflow.split("  qualify:", 1)[1].split("\n  android:", 1)[0]
+        self.assertNotIn("secrets.", qualify)
+        for platform in ("android", "ios"):
+            self.assertIn("(inputs.platform == 'both' || inputs.platform == '" + platform + "')", workflow)
+        with patch("sys.argv", ["release", "source", "--source-sha", "b" * 40]), \
+                patch("release.check_source"), self.assertRaises(ValueError):
+            release.main()
+
+    def test_only_the_main_apps_release_signing_is_cleared_before_dsl_lock(self):
+        build = (release.ROOT / "scripts/mobile_release/build.sh").read_text()
+        init = build.split("<<'GRADLE'", 1)[1].split("\nGRADLE", 1)[0]
+        self.assertIn("gradle.parent == null", init)
+        self.assertIn("project.path == ':app'", init)
+        self.assertIn("withPlugin('com.android.application')", init)
+        self.assertIn("finalizeDsl", init)
+        self.assertIn("dsl.buildTypes.getByName('release').signingConfig = null", init)
+        self.assertNotIn("signingConfig =", init.split("gradle.projectsEvaluated {", 1)[1])
 
 
 class ExactProductCITests(unittest.TestCase):
