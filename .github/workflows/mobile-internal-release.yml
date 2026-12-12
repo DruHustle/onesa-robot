@@ -38,8 +38,10 @@ permissions:
   contents: read
   checks: read
 concurrency:
-  group: mobile-internal-${{ github.repository }}
-  cancel-in-progress: false
+  # A newer PR must never displace another PR's pending validation or a release.
+  # Retain the original group for all operations using the signing environment.
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.platform != 'validate' && format('mobile-internal-{0}', github.repository) || format('mobile-check-{0}-{1}', github.event_name, github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   CI: '1'
   EXPO_NO_TELEMETRY: '1'

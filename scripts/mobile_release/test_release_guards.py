@@ -212,6 +212,14 @@ class PackagedPayloadTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unsuccessful CI"):
                 release.main()
 
+    def test_only_publication_shares_the_original_release_queue(self):
+        workflow = (release.ROOT / ".github/workflows/mobile-internal-release.yml").read_text()
+        group = next(line for line in workflow.splitlines() if line.startswith("  group: "))
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.platform != 'validate' && ", group)
+        self.assertIn("format('mobile-internal-{0}', github.repository) || ", group)
+        self.assertIn("format('mobile-check-{0}-{1}', github.event_name, github.ref)", group)
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", workflow)
+
     def test_dispatch_defaults_to_validation_and_publication_requires_a_build_number(self):
         workflow = (release.ROOT / ".github/workflows/mobile-internal-release.yml").read_text()
         self.assertIn("options: [validate, both, android, ios, android-console]\n        default: validate", workflow)
