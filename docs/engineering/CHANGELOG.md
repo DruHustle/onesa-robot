@@ -1,5 +1,33 @@
 # Engineering changelog
 
+## 2026-12-12 — Sign-in states on web and mobile — unreleased
+
+Found during the owner-requested production and native app checks:
+
+- **Web console:** if the console tab was hidden while the page loaded (for
+  example in a background tab), the sign-in settings request was cancelled and
+  never retried. Sign in stayed disabled with "Sign-in settings are temporarily
+  unavailable" until a manual refresh. The console now asks again when the page
+  becomes visible and clears that notice once the settings arrive. A new
+  three-browser test (`sign-in-resume.spec.mjs`) holds the request, hides the
+  page, then checks that Sign in becomes available without a refresh.
+- **Mobile app, signed out:** a first launch without a session no longer shows
+  "Sign in to continue." as a red alert. The screen now has the web console's
+  heading and line: "Sign in to Robot" and "One Onesa account for every Onesa
+  product. Robot checks your access each time you sign in." A session that ends
+  while in use still says "Sign in to continue."
+- **Mobile app, secure storage:** if the device keychain is unavailable (for
+  example while the device is locked), the app shows "Secure storage on this
+  device is unavailable. Unlock the device and try again." instead of the native
+  exception text.
+- **Browser tests:** Playwright 1.64.0 → 1.66.0 (`@playwright/test`, `playwright`
+  and `playwright-core`), a dev dependency from the npm registry with lockfile
+  integrity, Apache-2.0 as before. The 1.64 Firefox build doesn't start on macOS 27.2; the 1.66 build
+  (Firefox 162) does, so all three local browsers run again.
+
+The mobile changes ship with the first internal store build. The app still has no
+public store release.
+
 ## 2026-12-11 — Visual-first product page — released 2026-12-11
 
 Following the owner's portfolio copy rules (2026-12-11: inspiring, not flat;
