@@ -106,6 +106,12 @@ Both projects are generated from the exact installed Expo template; generated
 `ios/` and `android/` are disposable and stay outside Git. The iOS workspace and
 scheme are `ios/OnesaRobot.xcworkspace` and `OnesaRobot`.
 
+iOS uses the scene life cycle, which apps built with the iOS 27 SDK must adopt or
+they stop at launch. `plugins/with-scene-lifecycle.js` declares one window scene
+served by Expo's `EXExpoAppSceneDelegate` and removes the template's window
+creation from `AppDelegate.swift`. If a future Expo template changes either part,
+prebuild fails rather than producing an app that crashes at launch.
+
 The source configuration uses the existing reviewed Robot icon at
 `../public/brand/icons/v1/onesa-robot-180.png`; its provenance and checksum remain
 in the web product's `sources.json`. Expo prepares platform sizes during prebuild.

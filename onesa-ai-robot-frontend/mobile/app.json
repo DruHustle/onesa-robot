@@ -34,7 +34,8 @@
           "faceIDPermission": false
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "./plugins/with-scene-lifecycle"
     ],
     "updates": {
       "enabled": false
