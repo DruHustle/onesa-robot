@@ -1,6 +1,83 @@
 # Engineering changelog
 
-## 2026-12-11 — Visual-first product page — unreleased
+## 2026-12-12 — Managed sign-in accepts Auth0's userinfo audience — unreleased
+
+Robot refused every real managed sign-in. When Robot requests `openid` together
+with its API audience, Auth0 issues the access token's `aud` as an array: the
+Robot API plus Auth0's own `/userinfo` endpoint. Robot only accepted a plain
+string, so the token exchange succeeded at Auth0 and Robot then refused the
+session. On the web this shows as "Sign-in could not be completed"; in the app
+it shows as "Sign in to continue." after a full sign-in. Robot's tests only
+used string audiences, and no real signed-in session had been exercised before.
+
+The owner's first production sign-in on 2026-12-12 found it:
+- Auth0 logged a successful login and code exchange (`s`, `seacft`).
+- Robot's mobile exchange then returned 401.
+- Portal had already fixed the same problem in its #506 and #507.
+
+Robot now accepts the exact audience string, or exactly the pair of its API
+audience and one HTTPS `/userinfo` URL (no query, fragment or credentials). Any
+other array is refused, including one that adds another product's API, a
+one-item array, or three entries. Product, role, subject, MFA and lifetime
+checks are unchanged.
+
+## 2026-12-12 — Managed session renewal — unreleased
+
+Robot sessions ended when the managed access token expired after 5 minutes. That interrupted longer reviews and stopped any run in progress. The owner chose server-side renewal on 2026-12-12.
+
+With `ONESA_IDENTITY_RENEWAL=true`, which is off by default:
+- **Sign-in:** Robot requests offline access and keeps the provider's rotating refresh token in server memory only.
+- **Renewal:** the next request after the token is within 60 seconds of expiry renews it, one renewal per session at a time. Robot validates each new token pair exactly as at sign-in. The provider re-runs its sign-in rules on every exchange, so a removed grant ends the session within about 5 minutes.
+- **Session length:** 15 minutes idle (sliding), capped at 8 hours.
+- **Ending a session:** logout, expiry, replacement and refusal revoke the refresh token.
+- **Provider outage:** a still-valid token keeps working while renewal is retried. An expired one fails closed with 503 and stops owned work.
+- **Administrators and global administrators:** sessions are not renewed. They need MFA from the last 300 seconds, and the provider refuses refreshes that can't carry it, so their sessions keep ending after about 5 minutes. Extending that is a separate owner decision in Identity.
+
+Tests: `tests/test_session_renewal.py`. It uses real signed synthetic tokens and covers:
+- rotation;
+- one renewal under concurrent requests;
+- refused grants;
+- an outage before and after expiry;
+- the absolute cap;
+- revocation on logout and on idle expiry;
+- tokens never reaching the browser or the database;
+- the switch being off by default.
+
+Auth0 is ready (Identity session, 2026-12-12). The Robot API already allowed offline access. The shared Robot & Drone client now issues rotating refresh tokens: reuse interval 0, 15 minutes idle, 8 hours absolute. A backup and rollback are recorded in Identity's notes. Drone doesn't request offline access, so it is unaffected.
+
+## 2026-12-12 — Sign-in states on web and mobile — unreleased
+
+Found during the owner-requested production and native app checks:
+
+- **Web console:** if the console tab was hidden while the page loaded (for
+  example in a background tab), the sign-in settings request was cancelled and
+  never retried. Sign in stayed disabled with "Sign-in settings are temporarily
+  unavailable" until a manual refresh. The console now asks again when the page
+  becomes visible and clears that notice once the settings arrive. A new
+  three-browser test (`sign-in-resume.spec.mjs`) holds the request, hides the
+  page, then checks that Sign in becomes available without a refresh.
+- **Mobile app, signed out:** a first launch without a session no longer shows
+  "Sign in to continue." as a red alert. The screen now has the web console's
+  heading and line: "Sign in to Robot" and "One Onesa account for every Onesa
+  product. Robot checks your access each time you sign in." A session that ends
+  while in use still says "Sign in to continue."
+- **Mobile app, secure storage:** if the device keychain is unavailable (for
+  example while the device is locked), the app shows "Secure storage on this
+  device is unavailable. Unlock the device and try again." instead of the native
+  exception text.
+- **Mobile app, refused sign-in:** when the server refuses the sign-in after the
+  browser part has finished, the app says "Sign-in could not be completed.
+  Please start again." (the web console's wording) instead of "Sign in to
+  continue.", which read as an expired session.
+- **Browser tests:** Playwright 1.64.0 → 1.66.0 (`@playwright/test`, `playwright`
+  and `playwright-core`), a dev dependency from the npm registry with lockfile
+  integrity, Apache-2.0 as before. The 1.64 Firefox build doesn't start on macOS 27.2; the 1.66 build
+  (Firefox 162) does, so all three local browsers run again.
+
+The mobile changes ship with the first internal store build. The app still has no
+public store release.
+
+## 2026-12-11 — Visual-first product page — released 2026-12-11
 
 Following the owner's portfolio copy rules (2026-12-11: inspiring, not flat;
 no place or nationality taglines; less text, more visual), the public product
@@ -24,6 +101,19 @@ unchanged: the development and simulation badge, the hero illustration caption,
 the privacy page, the 404 message, the company footer and the console workflow
 labels. The public-page browser test now checks that main headlines are at most
 six words and that the screenshot loads; the proxy test checks its bytes.
+
+Released through #276 → #277 (staging `c31856e`) → #278 (main `4476411`), with
+every check green, including the three-browser frontend suite. Frontend only:
+the Oracle VM API stays on `711e931`. The Vercel production frontend is CLI
+deployment `dpl_9wZTPebkNv22rbizNpuuw6oYaDAW`, built from a clean checkout of
+`4476411` and promoted. Its served `index.html`, `theme.css` and report images
+match that commit byte for byte; `console.html` differs only by the applications
+menu the build fills in. Rollback is to promote `dpl_6RhBjYVYBc8SzJYdja5S2jaF7Aav`
+(main `b35f5e4`). Live checks passed in Chromium and WebKit: the public page at
+320–1440 pixels in light and dark (axe WCAG 2.2 AA, no overflow, screenshot loads,
+headlines at most six words), 200% text reflow, the lockup on every page and the
+404 page. Readiness reports simulation-only production with no physical
+actuation, and anonymous `/auth/me` returns 401.
 
 ## 2026-12-11 — Onesa product lockup — released 2026-12-11
 

@@ -76,6 +76,18 @@ test('native sign-in supports same-account MFA step-up', async () => {
   assert.equal(seen[1].path, AUTH + '/mobile/exchange');
 });
 
+test('a refused native exchange says sign-in did not complete, not that a session expired', async () => {
+  const state = 'native_' + 'E'.repeat(43);
+  const url = 'https://auth.onesa.eu/authorize?state=' + state + '&code_challenge_method=S256';
+  const api = async path => {
+    if (path === AUTH + '/start') return {authorization_url:url};
+    const error = Error('Sign in to continue.'); error.status = 401; throw error;
+  };
+  await assert.rejects(
+    signIn(async () => ({type:'success', url:CALLBACK + '?state=' + state + '&code=refused'}), api),
+    error => error.message === 'Sign-in could not be completed. Please start again.' && error.status === 401);
+});
+
 test('native requests abort stalled transport and body reads without delaying Stop or replaying commands', {timeout:30000}, async () => {
   const originalFetch = globalThis.fetch;
   const seen = [];
