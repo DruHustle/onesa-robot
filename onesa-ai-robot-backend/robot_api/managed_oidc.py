@@ -5,7 +5,7 @@ import json
 import re
 import time
 from typing import Any
-from urllib.parse import quote_plus, urlencode
+from urllib.parse import quote_plus, urlencode, urlsplit
 from uuid import UUID
 
 import httpx
@@ -83,14 +83,46 @@ def claims(config: IdentityConfig, token: str, audience: str) -> dict[str, Any]:
     )
 
 
+def _userinfo(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        url = urlsplit(value)
+        return (
+            url.scheme == "https"
+            and bool(url.hostname)
+            and url.path == "/userinfo"
+            and not url.query
+            and not url.fragment
+            and url.username is None
+            and url.password is None
+        )
+    except ValueError:
+        return False
+
+
+def _resource_audience(aud: object, audience: str) -> bool:
+    # Auth0 adds its own /userinfo endpoint whenever `openid` is requested, so a
+    # Robot access token arrives as [Robot API, …/userinfo]. A token that was also
+    # issued for any other API is still refused.
+    if aud == audience:
+        return True
+    return (
+        isinstance(aud, list)
+        and len(aud) == 2
+        and aud.count(audience) == 1
+        and any(_userinfo(entry) for entry in aud)
+    )
+
+
 def validate(config: IdentityConfig, packed: str, nonce: str | None = None) -> Identity:
     try:
         pair = json.loads(packed)
         access = claims(config, pair["access_token"], config.audience)
         profile = claims(config, pair["id_token"], config.client_id)
-        # Resource tokens belong to this product alone. PyJWT also accepts
-        # arrays containing the configured audience, which is a wider contract.
-        if access.get("aud") != config.audience:
+        # Resource tokens belong to this product alone (plus Auth0's own profile
+        # endpoint). PyJWT accepts any array containing the audience, which is wider.
+        if not _resource_audience(access.get("aud"), config.audience):
             raise rejected()
         if nonce is not None and (
             not isinstance(profile.get("nonce"), str)

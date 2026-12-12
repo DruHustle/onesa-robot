@@ -95,6 +95,23 @@ def test_provider_exchange_and_local_key_restart(signed):
     ("changes", "profile"),
     [
         ({"aud": "other"}, {}),
+        ({"aud": ["https://api.robot.example", "https://api.drone.example"]}, {}),
+        ({"aud": ["https://api.robot.example", "https://auth.onesa.eu/other"]}, {}),
+        ({"aud": ["https://api.robot.example", "http://auth.onesa.eu/userinfo"]}, {}),
+        ({"aud": ["https://api.robot.example", "https://auth.onesa.eu/userinfo?x=1"]}, {}),
+        (
+            {
+                "aud": [
+                    "https://api.robot.example",
+                    "https://auth.onesa.eu/userinfo",
+                    "https://onesa.eu.auth0.com/userinfo",
+                ]
+            },
+            {},
+        ),
+        ({"aud": ["other", "https://auth.onesa.eu/userinfo"]}, {}),
+        ({"aud": ["https://auth.onesa.eu/userinfo"]}, {}),
+        ({"aud": []}, {}),
         ({NS + "products": ["ai"]}, {}),
         ({NS + "user_id": "member@example.com"}, {}),
         ({NS + "roles": ["admin"]}, {}),
@@ -112,6 +129,17 @@ def test_mismatch_or_privilege_denied(signed, changes, profile):
         validate(config, json.dumps(pair(changes, profile)))
 
 
+def test_auth0_userinfo_audience_is_accepted(signed):
+    # Auth0 issues [API, /userinfo] whenever `openid` is requested with an audience.
+    config, uid, pair = signed
+    for aud in (
+        [config.audience, "https://auth.onesa.eu/userinfo"],
+        ["https://auth.onesa.eu/userinfo", config.audience],
+    ):
+        identity = validate(config, json.dumps(pair({"aud": aud})))
+        assert identity.subject == uid and identity.product_roles == {"robot": "viewer"}
+
+
 @pytest.mark.parametrize("role", ["admin", "administrator"])
 def test_managed_administrator_retains_verified_mfa(signed, role):
     config, _, pair = signed
@@ -122,7 +150,7 @@ def test_managed_administrator_retains_verified_mfa(signed, role):
 
 
 @pytest.mark.parametrize("additional", [[], ["https://other-product.example"]])
-def test_resource_token_audience_must_be_one_exact_string(signed, additional):
+def test_resource_token_audience_is_exact_or_the_auth0_userinfo_pair(signed, additional):
     config, _, pair = signed
     with pytest.raises(IdentityError):
         validate(config, json.dumps(pair({"aud": [config.audience, *additional]})))

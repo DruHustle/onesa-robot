@@ -1,5 +1,26 @@
 # Engineering changelog
 
+## 2026-12-12 — Managed sign-in accepts Auth0's userinfo audience — unreleased
+
+Robot refused every real managed sign-in. When Robot requests `openid` together
+with its API audience, Auth0 issues the access token's `aud` as an array: the
+Robot API plus Auth0's own `/userinfo` endpoint. Robot only accepted a plain
+string, so the token exchange succeeded at Auth0 and Robot then refused the
+session. On the web this shows as "Sign-in could not be completed"; in the app
+it shows as "Sign in to continue." after a full sign-in. Robot's tests only
+used string audiences, and no real signed-in session had been exercised before.
+
+The owner's first production sign-in on 2026-12-12 found it:
+- Auth0 logged a successful login and code exchange (`s`, `seacft`).
+- Robot's mobile exchange then returned 401.
+- Portal had already fixed the same problem in its #506 and #507.
+
+Robot now accepts the exact audience string, or exactly the pair of its API
+audience and one HTTPS `/userinfo` URL (no query, fragment or credentials). Any
+other array is refused, including one that adds another product's API, a
+one-item array, or three entries. Product, role, subject, MFA and lifetime
+checks are unchanged.
+
 ## 2026-12-12 — Managed session renewal — unreleased
 
 Robot sessions ended when the managed access token expired after 5 minutes. That interrupted longer reviews and stopped any run in progress. The owner chose server-side renewal on 2026-12-12.
