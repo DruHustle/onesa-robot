@@ -1,5 +1,29 @@
 # Engineering changelog
 
+## 2026-12-12 — Managed session renewal — unreleased
+
+Robot sessions ended when the managed access token expired after 5 minutes. That interrupted longer reviews and stopped any run in progress. The owner chose server-side renewal on 2026-12-12.
+
+With `ONESA_IDENTITY_RENEWAL=true`, which is off by default:
+- **Sign-in:** Robot requests offline access and keeps the provider's rotating refresh token in server memory only.
+- **Renewal:** the next request after the token is within 60 seconds of expiry renews it, one renewal per session at a time. Robot validates each new token pair exactly as at sign-in. The provider re-runs its sign-in rules on every exchange, so a removed grant ends the session within about 5 minutes.
+- **Session length:** 15 minutes idle (sliding), capped at 8 hours.
+- **Ending a session:** logout, expiry, replacement and refusal revoke the refresh token.
+- **Provider outage:** a still-valid token keeps working while renewal is retried. An expired one fails closed with 503 and stops owned work.
+- **Administrators and global administrators:** sessions are not renewed. They need MFA from the last 300 seconds, and the provider refuses refreshes that can't carry it, so their sessions keep ending after about 5 minutes. Extending that is a separate owner decision in Identity.
+
+Tests: `tests/test_session_renewal.py`. It uses real signed synthetic tokens and covers:
+- rotation;
+- one renewal under concurrent requests;
+- refused grants;
+- an outage before and after expiry;
+- the absolute cap;
+- revocation on logout and on idle expiry;
+- tokens never reaching the browser or the database;
+- the switch being off by default.
+
+Auth0 is ready (Identity session, 2026-12-12). The Robot API already allowed offline access. The shared Robot & Drone client now issues rotating refresh tokens: reuse interval 0, 15 minutes idle, 8 hours absolute. A backup and rollback are recorded in Identity's notes. Drone doesn't request offline access, so it is unaffected.
+
 ## 2026-12-12 — Sign-in states on web and mobile — unreleased
 
 Found during the owner-requested production and native app checks:
@@ -31,30 +55,6 @@ Found during the owner-requested production and native app checks:
 
 The mobile changes ship with the first internal store build. The app still has no
 public store release.
-
-## 2026-12-12 — Managed session renewal — unreleased
-
-Robot sessions ended when the managed access token expired after 5 minutes. That interrupted longer reviews and stopped any run in progress. The owner chose server-side renewal on 2026-12-12.
-
-With `ONESA_IDENTITY_RENEWAL=true`, which is off by default:
-- **Sign-in:** Robot requests offline access and keeps the provider's rotating refresh token in server memory only.
-- **Renewal:** the next request after the token is within 60 seconds of expiry renews it, one renewal per session at a time. Robot validates each new token pair exactly as at sign-in. The provider re-runs its sign-in rules on every exchange, so a removed grant ends the session within about 5 minutes.
-- **Session length:** 15 minutes idle (sliding), capped at 8 hours.
-- **Ending a session:** logout, expiry, replacement and refusal revoke the refresh token.
-- **Provider outage:** a still-valid token keeps working while renewal is retried. An expired one fails closed with 503 and stops owned work.
-- **Administrators and global administrators:** sessions are not renewed. They need MFA from the last 300 seconds, and the provider refuses refreshes that can't carry it, so their sessions keep ending after about 5 minutes. Extending that is a separate owner decision in Identity.
-
-Tests: `tests/test_session_renewal.py`. It uses real signed synthetic tokens and covers:
-- rotation;
-- one renewal under concurrent requests;
-- refused grants;
-- an outage before and after expiry;
-- the absolute cap;
-- revocation on logout and on idle expiry;
-- tokens never reaching the browser or the database;
-- the switch being off by default.
-
-Auth0 is ready (Identity session, 2026-12-12). The Robot API already allowed offline access. The shared Robot & Drone client now issues rotating refresh tokens: reuse interval 0, 15 minutes idle, 8 hours absolute. A backup and rollback are recorded in Identity's notes. Drone doesn't request offline access, so it is unaffected.
 
 ## 2026-12-11 — Visual-first product page — released 2026-12-11
 
