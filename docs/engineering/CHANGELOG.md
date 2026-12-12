@@ -20,6 +20,10 @@ Found during the owner-requested production and native app checks:
   example while the device is locked), the app shows "Secure storage on this
   device is unavailable. Unlock the device and try again." instead of the native
   exception text.
+- **Mobile app, refused sign-in:** when the server refuses the sign-in after the
+  browser part has finished, the app says "Sign-in could not be completed.
+  Please start again." (the web console's wording) instead of "Sign in to
+  continue.", which read as an expired session.
 - **Browser tests:** Playwright 1.64.0 → 1.66.0 (`@playwright/test`, `playwright`
   and `playwright-core`), a dev dependency from the npm registry with lockfile
   integrity, Apache-2.0 as before. The 1.64 Firefox build doesn't start on macOS 27.2; the 1.66 build
