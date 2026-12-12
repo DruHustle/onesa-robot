@@ -1,5 +1,23 @@
 # Engineering changelog
 
+## 2026-12-12 — iOS app adopts the scene life cycle — unreleased
+
+Built with the iOS 27 SDK (Xcode 27), the Robot iOS app stopped at launch. iOS 27
+requires the UIScene life cycle, and Expo 57's prebuild template still creates the
+window in the app delegate. CI builds with Xcode 26.6, so store builds were not
+affected yet, but they would be as soon as CI moves to Xcode 27.
+
+- **Change:** a config plugin, `mobile/plugins/with-scene-lifecycle.js`:
+  - declares one window scene served by Expo's own `EXExpoAppSceneDelegate`;
+  - makes the app delegate provide the React Native factory without creating a
+    window itself.
+- **Unchanged:** deep links, the sign-in callback, Stop and every other behavior.
+  The scene delegate forwards URL and activity events to the app delegate.
+- **Prebuild fails** instead of producing a crashing app if the template changes.
+- **Tests:** four plugin tests run against the pinned Expo template.
+- **Verification:** a local Xcode 27 Release simulator build launches to the
+  signed-out screen. CI's Xcode 26.6 native build also checks it.
+
 ## 2026-12-12 — Managed sign-in accepts Auth0's userinfo audience — unreleased
 
 Robot refused every real managed sign-in. When Robot requests `openid` together
