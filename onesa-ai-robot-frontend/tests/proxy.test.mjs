@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import {spawn} from 'node:child_process';
 import {setTimeout as sleep} from 'node:timers/promises';
-import {readFile} from 'node:fs/promises';
+import {readdir,readFile} from 'node:fs/promises';
 test('proxy preserves auth boundaries, strips unrelated secrets and rejects open routes',async()=>{
  let received,receivedUrl;
  const upstream=http.createServer((req,res)=>{received=req.headers;receivedUrl=req.url;res.setHeader('Content-Type','application/json');res.setHeader('Set-Cookie',['robot_session=fixture; Path=/api/v1; HttpOnly','unrelated=secret']);res.end('{}');});
@@ -144,11 +144,16 @@ test('discovery serves only the canonical homepage, reviewed sitemap and ownersh
   assert.deepEqual([...map.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]), ['https://robot.onesa.eu/']);
   assert.equal((await read('/sitemap.xml','HEAD')).body, undefined);
   assert.match((await read('/robots.txt')).body, /^Sitemap: https:\/\/robot\.onesa\.eu\/sitemap\.xml$/m);
-  const key='2a5fb97fffa4aa5efe1b63c984379950';
-  const proof=await read('/'+key+'.txt');
+  const assets=new URL('../public/',import.meta.url);
+  const proofs=(await readdir(assets)).filter(name=>/^[0-9a-f]{32}\.txt$/.test(name));
+  assert.equal(proofs.length,1,'Expected exactly one public IndexNow ownership file');
+  const [filename]=proofs;
+  const expected=await readFile(new URL(filename,assets),'utf8');
+  assert.equal(expected.trim()+'.txt',filename);
+  const proof=await read('/'+filename);
   assert.equal(proof.status,200);
   assert.equal(proof.type,'text/plain; charset=utf-8');
-  assert.equal(proof.body.trim(),key);
+  assert.equal(proof.body,expected);
   for(const url of ['/private.xml', '/private.txt','/'+('f'.repeat(32))+'.txt'])
     assert.equal((await read(url)).status,404);
 });
