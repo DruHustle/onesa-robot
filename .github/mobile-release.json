@@ -3,7 +3,7 @@
   "repository": "DruHustle/onesa-robot",
   "mobilePath": "onesa-ai-robot-frontend/mobile",
   "framework": "expo",
-  "appId": "eu.onesa.robot",
+  "appId": "onesa.robot",
   "scheme": "OnesaRobot",
   "xcodeKind": "workspace",
   "xcodeContainer": "ios/OnesaRobot.xcworkspace",
