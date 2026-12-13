@@ -1,0 +1,38 @@
+name: Notify IndexNow after public deployment
+on:
+  deployment_status:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  notify:
+    if: ${{ (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'production')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check public ownership and send canonical sitemap URLs
+        shell: python
+        run: |
+          import json, re, urllib.request, xml.etree.ElementTree as ET
+          host = "robot.onesa.eu"
+          proof_file = "2a5fb97fffa4aa5efe1b63c984379950.txt"
+          key = proof_file.removesuffix(".txt")
+          root = "https://" + host + "/"
+          def read(path):
+              with urllib.request.urlopen(root + path, timeout=20) as response:
+                  if response.url != root + path or response.status != 200:
+                      raise RuntimeError("Unexpected redirect or status")
+                  return response.read(2000000)
+          if read(proof_file).decode().strip() != key:
+              raise RuntimeError("Public ownership key is not deployed")
+          doc = ET.fromstring(read("sitemap.xml"))
+          ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+          urls = sorted({e.text for e in doc.findall(ns+"url/"+ns+"loc") if e.text})
+          pattern = re.escape(root) + r""
+          if not 1 <= len(urls) <= 10000 or any(not re.fullmatch(pattern, u) for u in urls):
+              raise RuntimeError("Invalid public sitemap scope")
+          payload = json.dumps(dict(host=host, key=key, keyLocation=root+proof_file, urlList=urls)).encode()
+          req = urllib.request.Request("https://api.indexnow.org/indexnow", data=payload, headers={"Content-Type":"application/json"})
+          with urllib.request.urlopen(req, timeout=20) as res:
+              if res.status not in (200,202):
+                  raise RuntimeError("Unexpected IndexNow status")
+              print("IndexNow response", res.status, "for", len(urls), "URLs on", host)

@@ -2,3 +2,5 @@ User-agent: *
 Allow: /
 Disallow: /console
 Disallow: /api/
+
+Sitemap: https://robot.onesa.eu/sitemap.xml
