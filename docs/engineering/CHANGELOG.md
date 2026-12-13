@@ -1,5 +1,36 @@
 # Engineering changelog
 
+## 2026-12-13 — Keyless Google Play publishing and first-upload mode — unreleased
+
+The internal store release workflow can publish to Google Play without a
+service-account JSON key, and it can prepare the first bundle that Play Console
+must receive by hand. Ported from onesa-mobile #71 (`a6ac7b4`), which ported
+smart-farmer's implementation. The store identity stays `eu.onesa.robot`,
+displayed as "Onesa Robot".
+
+- **Keyless publishing:** `GOOGLE_PLAY_AUTH_MODE=workload_identity_federation`.
+  - Only the Android job has `id-token: write`. After build, signing and a
+    second source check, the pinned `google-github-actions/auth` v3.0.0 step
+    exchanges the run's GitHub OIDC token for a 10-minute `androidpublisher`
+    token. It writes no credential file or environment export.
+  - The upload uses that token and never falls back to a JSON key. The token is
+    obtained before the receipt records that an upload started.
+  - `preflight` validates the provider and publisher formats. Mixing JSON and
+    federation inputs stops preflight.
+- **Fallback:** `service_account_json` stays the default until the federation
+  variables exist; the JSON secret is passed only in that mode.
+- **First upload:** `platform=android-console` runs the same source, build,
+  signing and recheck gates with `preflight --signing-only`, requests no Google
+  credential, uploads nothing and keeps the verified `upload.aab` as a
+  seven-day workflow artifact.
+- **Credential boundary:** `build.sh` unsets the OIDC request variables before
+  dependency scripts and compilers, and they are scrubbed from every child
+  process environment.
+- **Tests:** `GooglePlayAuthTests` and `ReleaseWorkflowCredentialBoundaryTests`,
+  adapted to Robot's repository and its private-hosting opt-in condition.
+- **Not done:** no store release was dispatched. Signing secrets, the Play
+  Console app and the Workload Identity provider are owner account work.
+
 ## 2026-12-12 — iOS app adopts the scene life cycle — unreleased
 
 Built with the iOS 27 SDK (Xcode 27), the Robot iOS app stopped at launch. iOS 27
