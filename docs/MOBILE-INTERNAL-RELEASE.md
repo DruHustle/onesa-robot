@@ -2,11 +2,20 @@
 
 The repository owns `.github/workflows/mobile-internal-release.yml` and its local
 `scripts/mobile_release/` implementation. Pull requests run credential-free native
-source and release-contract checks. Publication is an explicit `workflow_dispatch`
+source and release-contract checks.
+
+For a read-only preflight, select **Run workflow** on `main` and leave the platform
+at **validate**. Leave the source and build number empty. The job verifies the
+independent product checks on current main and runs native source and release
+contract tests. It never enters a signing environment or uploads to a store. An
+optional full SHA must match current main. This result excludes signing, store
+access and installation testing.
+
+To publish internally, explicitly choose a destination in `workflow_dispatch`
 on **current main**, with the exact reviewed `source_sha`, a deliberately chosen
 unused positive `build_number`, and `android`, `ios`, `both` or `android-console`.
 
-For `android` or `both`, an authorized operator must inspect this app's Google
+For any Android destination, including first-bundle preparation, an authorized operator must inspect this app's Google
 Play Console Publishing overview immediately before dispatch. Confirm there are
 no unrelated changes ready to send for review and no concurrent Console/API writer.
 Set `play_console_reviewed=true` only after that fresh observation. The input
@@ -49,11 +58,10 @@ the artifact digest; the previous unconditional dirty-tree exception is absent.
 
 ## Store identity
 
-Store builds use the permanent identifier `eu.onesa.robot` on both platforms: the
-iOS bundle ID and the Android `applicationId`. A store identifier cannot change
-after its first upload. Create the App Store Connect record and the Google Play app
-for `eu.onesa.robot`, both named **Onesa Robot**, which matches the on-device
-display name.
+**Onesa Robot** uses `onesa.robot` as both the iOS bundle identifier and the
+Android application ID. Verify matching App Store Connect and Google Play records
+and signing profiles before any upload. The sign-in callback remains
+`onesarobot://account/callback`.
 
 See `.github/mobile-release.json` for this product's package, Xcode target and app ID.
 A mismatched package, version, signing certificate, Apple team or provisioning

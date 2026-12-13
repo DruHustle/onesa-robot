@@ -19,6 +19,24 @@ import source_guard
 import upload
 
 
+class ProductIdentityTests(unittest.TestCase):
+    def test_release_uses_only_the_approved_product_and_identifier(self):
+        config = release.load_config()
+        self.assertEqual(config["appId"], "onesa.robot")
+        self.assertEqual(config["repository"], "DruHustle/onesa-robot")
+        release.source_version(config)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / ".github/mobile-release.json"
+            manifest.parent.mkdir()
+            for change in ({"appId": "eu." + config["appId"]}, {"appId": "onesa.other"},
+                           {"appId": config["appId"] + ".bench"}, {"repository": "DruHustle/other"}):
+                with self.subTest(change=change):
+                    manifest.write_text(json.dumps({**config, **change}))
+                    with self.assertRaisesRegex(ValueError, "Unexpected mobile release identity"):
+                        release.load_config(root)
+
+
 class SourceGuardTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -176,7 +194,76 @@ class PackagedPayloadTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 release.inspect_ios_payload(app, {"framework": "expo"})
             (app / "main.jsbundle").write_bytes(b"synthetic hermes payload")
+            with self.assertRaisesRegex(ValueError, "origin missing"):
+                release.inspect_ios_payload(app, {"framework": "expo"})
+            (app / "main.jsbundle").write_bytes(b"synthetic https://robot.onesa.eu payload")
             release.inspect_ios_payload(app, {"framework": "expo"})
+
+    def test_android_payload_fails_before_signing_on_empty_or_unrelated_app(self):
+        config = release.load_config()
+        record = {"version": "1.0.2", "buildNumber": "9"}
+        manifest = (
+            '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
+            'package="' + config["appId"] + '" android:versionName="1.0.2" android:versionCode="9">'
+            '<uses-sdk android:targetSdkVersion="36"/><application/></manifest>'
+        ).encode()
+        with tempfile.TemporaryDirectory() as directory, patch.dict(release.os.environ, {"BUNDLETOOL_JAR": "fixture"}):
+            bundle = Path(directory) / "fixture.aab"
+            for payload, reason in [(b"", "Standalone JavaScript missing"), (b"unrelated", "origin missing"),
+                                    (b"https://robot.onesa.eu", "ARM64 native payload missing")]:
+                with self.subTest(reason=reason), release.zipfile.ZipFile(bundle, "w") as archive:
+                    archive.writestr("base/assets/index.android.bundle", payload)
+                with patch("release.command", return_value=manifest), self.assertRaisesRegex(ValueError, reason):
+                    release.inspect_aab(bundle, config, record, unsigned=True)
+
+    def test_validation_needs_current_main_checks_and_never_uses_store_credentials(self):
+        sha = "b" * 40
+        with patch("sys.argv", ["release", "validate", "--source-sha", sha]), \
+                patch("release.check_source") as check, patch("release.preflight") as preflight, \
+                patch("release.write_context") as prepare, patch("upload.upload") as upload:
+            release.main()
+            check.assert_called_once_with(release.load_config(), sha)
+            preflight.assert_not_called()
+            prepare.assert_not_called()
+            upload.assert_not_called()
+            check.side_effect = ValueError("unsuccessful CI")
+            with self.assertRaisesRegex(ValueError, "unsuccessful CI"):
+                release.main()
+
+    def test_only_publication_shares_the_original_release_queue(self):
+        workflow = (release.ROOT / ".github/workflows/mobile-internal-release.yml").read_text()
+        group = next(line for line in workflow.splitlines() if line.startswith("  group: "))
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.platform != 'validate' && ", group)
+        self.assertIn("format('mobile-internal-{0}', github.repository) || ", group)
+        self.assertIn("format('mobile-check-{0}-{1}', github.event_name, github.ref)", group)
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", workflow)
+
+    def test_dispatch_defaults_to_validation_and_publication_requires_a_build_number(self):
+        workflow = (release.ROOT / ".github/workflows/mobile-internal-release.yml").read_text()
+        self.assertIn("options: [validate, both, android, ios, android-console]\n        default: validate", workflow)
+        self.assertIn("inputs.platform == 'validate'", workflow)
+        self.assertIn("inputs.platform != 'validate'", workflow)
+        qualify = workflow.split("  qualify:", 1)[1].split("\n  android:", 1)[0]
+        self.assertNotIn("secrets.", qualify)
+        for platform in ("android", "ios"):
+            job = workflow.split("\n  " + platform + ":\n", 1)[1].split("    steps:\n", 1)[0]
+            condition = ReleaseWorkflowCredentialBoundaryTests.step_condition(job)
+            self.assertFalse(ReleaseWorkflowCredentialBoundaryTests.condition(condition, **{"inputs.platform": "validate"}))
+            for selected in ("both", platform):
+                self.assertTrue(ReleaseWorkflowCredentialBoundaryTests.condition(condition, **{"inputs.platform": selected}))
+        with patch("sys.argv", ["release", "source", "--source-sha", "b" * 40]), \
+                patch("release.check_source"), self.assertRaises(ValueError):
+            release.main()
+
+    def test_only_the_main_apps_release_signing_is_cleared_before_dsl_lock(self):
+        build = (release.ROOT / "scripts/mobile_release/build.sh").read_text()
+        init = build.split("<<'GRADLE'", 1)[1].split("\nGRADLE", 1)[0]
+        self.assertIn("gradle.parent == null", init)
+        self.assertIn("project.path == ':app'", init)
+        self.assertIn("withPlugin('com.android.application')", init)
+        self.assertIn("finalizeDsl", init)
+        self.assertIn("dsl.buildTypes.getByName('release').signingConfig = null", init)
+        self.assertNotIn("signingConfig =", init.split("gradle.projectsEvaluated {", 1)[1])
 
 
 class ExactProductCITests(unittest.TestCase):
@@ -340,8 +427,8 @@ class ReleaseWorkflowCredentialBoundaryTests(unittest.TestCase):
 
     def test_console_dispatch_keeps_main_gates_and_cannot_select_google_oauth_or_upload(self):
         header, jobs = self.workflow_jobs()
-        self.assertIn("options: [both, android, ios, android-console]", header)
-        self.assertIn("default: both", header)
+        self.assertIn("options: [validate, both, android, ios, android-console]", header)
+        self.assertIn("default: validate", header)
         android = jobs["android"]
         self.assertIn("environment: mobile-internal", android)
         job_condition = self.step_condition(android.split("    steps:\n", 1)[0])
@@ -351,7 +438,7 @@ class ReleaseWorkflowCredentialBoundaryTests(unittest.TestCase):
         full_preflight = next(step for step in steps if step.rstrip().endswith("release.py preflight --platform android"))
         console_preflight = next(step for step in steps if "release.py preflight --platform android --signing-only" in step)
         self.assertNotIn("GOOGLE_", console_preflight)
-        for platform in ("both", "android", "ios", "android-console", "unknown"):
+        for platform in ("validate", "both", "android", "ios", "android-console", "unknown"):
             selected = {"inputs.platform": platform}
             with self.subTest(platform=platform):
                 self.assertEqual(self.condition(job_condition, **selected), platform in {"both", "android", "android-console"})

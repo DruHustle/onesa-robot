@@ -80,7 +80,8 @@ def load_config(root=ROOT):
     require(value.get("schema") == 1 and re.fullmatch(r"DruHustle/[a-z0-9-]+", value.get("repository", "")),
             "Invalid release repository contract")
     require(value.get("framework") in {"expo", "capacitor"}, "Unsupported native framework")
-    require(re.fullmatch(r"[A-Za-z0-9]+(?:\.[A-Za-z0-9]+){2,}", value.get("appId", "")), "Invalid existing app ID")
+    require(value.get("repository") == "DruHustle/onesa-robot" and value.get("appId") == "onesa.robot",
+            "Unexpected mobile release identity")
     for key in ("mobilePath", "xcodeContainer"):
         path = Path(value.get(key, ""))
         require(str(path) not in {"", "."} and not path.is_absolute() and ".." not in path.parts,
@@ -285,10 +286,18 @@ def validate_capacitor_payload(config, names, read, *, prefix=""):
         required("public/" + relative)
 
 
+def validate_expo_bundle(payload):
+    # The reviewed release exports contain this literal in their Hermes string
+    # table on both platforms. A marker is a packaging check, not a route probe.
+    require(bool(payload), "Standalone JavaScript missing")
+    require(b"https://robot.onesa.eu" in payload, "Packaged application origin missing")
+
+
 def inspect_ios_payload(app, config):
     if config["framework"] == "expo":
-        require((app / "main.jsbundle").is_file() and (app / "main.jsbundle").stat().st_size > 0,
-                "Standalone JavaScript missing")
+        bundle = app / "main.jsbundle"
+        require(bundle.is_file() and not bundle.is_symlink(), "Standalone JavaScript missing")
+        validate_expo_bundle(bundle.read_bytes())
     else:
         names = {path.relative_to(app).as_posix() for path in app.rglob("*") if path.is_file() and not path.is_symlink()}
         validate_capacitor_payload(config, names, lambda name: (app / name).read_bytes())
@@ -314,6 +323,7 @@ def inspect_aab(bundle, config, record, *, unsigned=False):
             validate_capacitor_payload(config, set(names), archive.read, prefix="base/assets/")
         else:
             require("base/assets/index.android.bundle" in names, "Standalone JavaScript missing")
+            validate_expo_bundle(archive.read("base/assets/index.android.bundle"))
             expo = json.loads((ROOT / config["mobilePath"] / "app.json").read_text())["expo"]
             permissions = {n.get(key + "name") for n in manifest.findall("uses-permission")}
             require(not set(expo["android"].get("blockedPermissions", [])) & permissions, "Blocked native permission packaged")
@@ -511,7 +521,7 @@ p.save
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("contract", "source", "preflight", "context", "checkpoint", "stamp", "sign", "upload"))
+    parser.add_argument("command", choices=("contract", "validate", "source", "preflight", "context", "checkpoint", "stamp", "sign", "upload"))
     parser.add_argument("--platform", choices=("android", "ios"))
     parser.add_argument("--work", type=Path)
     parser.add_argument("--build-number")
@@ -524,6 +534,9 @@ def main():
     config = load_config()
     if args.command == "contract":
         print(config["repository"], config["appId"], source_version(config))
+    elif args.command == "validate":
+        check_source(config, args.source_sha)
+        print("Independent product checks passed for current main", args.source_sha)
     elif args.command == "source":
         check_source(config, args.source_sha, work=args.work)
         build_number(args.build_number)

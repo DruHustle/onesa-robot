@@ -16,18 +16,18 @@ on:
   workflow_dispatch:
     inputs:
       source_sha:
-        description: Exact reviewed current-main commit (40 lowercase hex characters)
+        description: Exact reviewed main SHA for publication. Validation uses the current main revision by default.
         type: string
-        required: true
+        required: false
       build_number:
-        description: Explicit unused positive store build counter; marketing version stays in source
+        description: Unused positive build number for publication. Leave empty for validation.
         type: string
-        required: true
+        required: false
       platform:
-        description: Internal destination; android-console prepares the first Play Console upload without publishing
+        description: Validate without signing, or explicitly select an internal release destination; android-console prepares the first Play Console upload without publishing
         type: choice
-        options: [both, android, ios, android-console]
-        default: both
+        options: [validate, both, android, ios, android-console]
+        default: validate
         required: true
       play_console_reviewed:
         description: Play Console checked for this dispatch; no unrelated ready-for-review changes or concurrent writers
@@ -38,8 +38,10 @@ permissions:
   contents: read
   checks: read
 concurrency:
-  group: mobile-internal-${{ github.repository }}
-  cancel-in-progress: false
+  # A newer PR must never displace another PR's pending validation or a release.
+  # Retain the original group for all operations using the signing environment.
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.platform != 'validate' && format('mobile-internal-{0}', github.repository) || format('mobile-check-{0}-{1}', github.event_name, github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   CI: '1'
   EXPO_NO_TELEMETRY: '1'
@@ -57,6 +59,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.11'
       - name: Require a fresh Google Play Console observation
         if: github.event_name == 'workflow_dispatch' && (inputs.platform == 'both' || inputs.platform == 'android' || inputs.platform == 'android-console')
         env:
@@ -73,8 +78,14 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24.22.1'
+      - name: Check independent product CI for current main without store credentials
+        if: github.event_name == 'workflow_dispatch' && inputs.platform == 'validate'
+        env:
+          RELEASE_SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/mobile_release/release.py validate --source-sha "$RELEASE_SOURCE_SHA"
       - name: Verify reviewed dispatch source
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.platform != 'validate'
         env:
           RELEASE_SOURCE_SHA: ${{ inputs.source_sha }}
           RELEASE_BUILD_NUMBER: ${{ inputs.build_number }}
@@ -108,6 +119,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.11'
       - name: Recheck exact main source
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -214,6 +228,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.11'
       - name: Recheck exact main source
         env:
           GITHUB_TOKEN: ${{ github.token }}
