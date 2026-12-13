@@ -354,6 +354,24 @@ class UnknownAppleOutcomeTests(unittest.TestCase):
         self.assertNotIn("synthetic-secret", str(caught.exception))
         self.assertNotIn("no upload completed", str(caught.exception))
 
+    def test_altool_help_handles_both_streams_without_signing_environment(self):
+        for stdout, stderr in [(b"--p8-file-path <path>", b""), (b"", b"  --p8-file-path=PATH")]:
+            with patch.dict(os.environ, {"APP_STORE_CONNECT_PRIVATE_KEY": "synthetic"}), \
+                 patch("upload.subprocess.run", return_value=subprocess.CompletedProcess(
+                     [], 0, stdout, stderr)) as run:
+                upload.require_altool_key_path(upload.altool_help())
+                self.assertNotIn("APP_STORE_CONNECT_PRIVATE_KEY", run.call_args.kwargs["env"])
+
+    def test_altool_rejects_missing_partial_failed_and_oversized_help(self):
+        for streams in [(b"", b""), (b"--p8-file-", b"path"), (b"--p8-file-path-extra", b"")]:
+            with self.assertRaises(ValueError):
+                upload.require_altool_key_path(streams)
+        for result in [subprocess.CompletedProcess([], 1, b"--p8-file-path", b"synthetic"),
+                       subprocess.CompletedProcess([], 0, b"", b"x" * 262145)]:
+            with patch("upload.subprocess.run", return_value=result), self.assertRaises(ValueError) as caught:
+                upload.altool_help()
+            self.assertNotIn("synthetic", str(caught.exception))
+
     def test_altool_nonzero_timeout_and_interrupt_are_unknown_without_retry(self):
         record = {"appId": "com.onesa.pasofi", "version": "1.2.3", "buildNumber": "17"}
         env = {"APP_STORE_CONNECT_KEY_ID": "SYNTHETIC1", "APP_STORE_CONNECT_ISSUER_ID": "synthetic",
@@ -363,7 +381,8 @@ class UnknownAppleOutcomeTests(unittest.TestCase):
                 private = Path(directory)
                 with patch.dict(os.environ, env), patch("upload.apple_token", return_value=("synthetic", private / "key.p8")), \
                      patch("upload.verify_apple_destination"), patch("upload.request", return_value={"data": []}), \
-                     patch("upload.command", side_effect=[b"--p8-file-path", b"", error]) as command, \
+                     patch("upload.altool_help", return_value=(b"", b"--p8-file-path")), \
+                     patch("upload.command", side_effect=[b"", error]) as command, \
                      self.assertRaisesRegex(ValueError, "Apple upload response unknown") as caught:
                     upload.upload_apple(record, private / "fixture.ipa", private)
                 self.assertNotIn("synthetic-secret", str(caught.exception))
