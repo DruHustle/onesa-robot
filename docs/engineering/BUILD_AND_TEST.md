@@ -177,8 +177,10 @@ Stop and sign-out stay available. These source tests do not establish hosted
 acceptance or physical stopping performance.
 
 The contract toolchain independently packages a narrowly scoped callable adapter
-for `@redocly/openapi-core@1.34.20`, executing upstream `minimatch@11.0.1` to address
-[GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249).
+for `@redocly/openapi-core@1.34.20`, executing upstream `minimatch@11.0.12` to address
+[GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)
+and the matcher cache advisories listed in
+[UPSTREAM.json](../../onesa-ai-robot-frontend/security/minimatch-callable/UPSTREAM.json).
 The exact archive, upstream integrity and license stay inside the frontend build
 context. Installed-consumer URL/header matching and contract generation are tested;
 the legacy matcher is absent and no broader tooling upgrade is included. Ordinary

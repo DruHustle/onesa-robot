@@ -13,18 +13,23 @@ test('installed Redocly uses only the fixed upstream matcher through its callabl
  const callable=fromRedocly('minimatch');
  const fromAdapter=createRequire(fromRedocly.resolve('minimatch'));
  assert.equal(fromRedocly('minimatch/package.json').name,'@onesa/robot-minimatch-callable');
- assert.equal(fromAdapter('minimatch-fixed/package.json').version,'11.0.8');
+ assert.equal(fromAdapter('minimatch-fixed/package.json').version,'11.0.12');
  assert.equal(callable,fromAdapter('minimatch-fixed').minimatch);
  assert.equal(callable('contracts/openapi.json','contracts/*.json'),true);
  assert.equal(callable('private/record.json','contracts/*.json'),false);
  const installed=dirname(fromRedocly.resolve('minimatch/package.json'));
- for(const file of ['index.cjs','UPSTREAM.json','UPSTREAM_LICENSE.md'])
+ for(const file of ['index.cjs','package.json','README.md','UPSTREAM.json','UPSTREAM_LICENSE.md'])
   assert.deepEqual(await readFile(join(installed,file)),await readFile(new URL('../security/minimatch-callable/'+file,import.meta.url)));
  assert.deepEqual(await readFile(join(installed,'UPSTREAM_LICENSE.md')),await readFile(join(dirname(fromAdapter.resolve('minimatch-fixed/package.json')),'LICENSE.md')));
  const lock=JSON.parse(await readFile(new URL('../package-lock.json',import.meta.url)));
  const upstream=JSON.parse(await readFile(new URL('../security/minimatch-callable/UPSTREAM.json',import.meta.url)));
- assert.equal(lock.packages['node_modules/minimatch-fixed'].integrity,upstream.integrity);
- const archive=await readFile(new URL('../vendor/onesa-robot-minimatch-callable-1.0.1.tgz',import.meta.url));
+ const fixed=lock.packages['node_modules/minimatch-fixed'];
+ assert.equal(fixed.name,upstream.name);
+ assert.equal(fixed.version,upstream.version);
+ assert.equal(fixed.resolved,upstream.tarball);
+ assert.equal(fixed.integrity,upstream.integrity);
+ assert.equal(fromRedocly('minimatch/package.json').dependencies['minimatch-fixed'],'npm:minimatch@'+upstream.version);
+ const archive=await readFile(new URL('../vendor/onesa-robot-minimatch-callable-1.0.2.tgz',import.meta.url));
  assert.equal(lock.packages['node_modules/minimatch'].integrity,'sha512-'+createHash('sha512').update(archive).digest('base64'));
 });
 
