@@ -16,18 +16,18 @@ on:
   workflow_dispatch:
     inputs:
       source_sha:
-        description: Exact reviewed current-main commit (40 lowercase hex characters)
+        description: Exact reviewed main SHA for publication. Validation uses the current main revision by default.
         type: string
-        required: true
+        required: false
       build_number:
-        description: Explicit unused positive store build counter; marketing version stays in source
+        description: Unused positive build number for publication. Leave empty for validation.
         type: string
-        required: true
+        required: false
       platform:
-        description: Internal destination
+        description: Validate without signing, or explicitly select an internal release destination; android-console prepares the first Play Console upload without publishing
         type: choice
-        options: [both, android, ios]
-        default: both
+        options: [validate, both, android, ios, android-console]
+        default: validate
         required: true
       play_console_reviewed:
         description: Play Console checked for this dispatch; no unrelated ready-for-review changes or concurrent writers
@@ -38,8 +38,10 @@ permissions:
   contents: read
   checks: read
 concurrency:
-  group: mobile-internal-${{ github.repository }}
-  cancel-in-progress: false
+  # A newer PR must never displace another PR's pending validation or a release.
+  # Retain the original group for all operations using the signing environment.
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.platform != 'validate' && format('mobile-internal-{0}', github.repository) || format('mobile-check-{0}-{1}', github.event_name, github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   CI: '1'
   EXPO_NO_TELEMETRY: '1'
@@ -57,8 +59,11 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.11'
       - name: Require a fresh Google Play Console observation
-        if: github.event_name == 'workflow_dispatch' && (inputs.platform == 'both' || inputs.platform == 'android')
+        if: github.event_name == 'workflow_dispatch' && (inputs.platform == 'both' || inputs.platform == 'android' || inputs.platform == 'android-console')
         env:
           PLAY_CONSOLE_REVIEWED: ${{ inputs.play_console_reviewed }}
         run: |
@@ -73,8 +78,14 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24.22.1'
+      - name: Check independent product CI for current main without store credentials
+        if: github.event_name == 'workflow_dispatch' && inputs.platform == 'validate'
+        env:
+          RELEASE_SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/mobile_release/release.py validate --source-sha "$RELEASE_SOURCE_SHA"
       - name: Verify reviewed dispatch source
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.platform != 'validate'
         env:
           RELEASE_SOURCE_SHA: ${{ inputs.source_sha }}
           RELEASE_BUILD_NUMBER: ${{ inputs.build_number }}
@@ -84,9 +95,14 @@ jobs:
         run: bash scripts/mobile_release/build.sh quality
 
   android:
-    name: Sign and publish Google Play internal bundle
+    name: ${{ inputs.platform == 'android-console' && 'Prepare signed bundle for Play Console' || 'Sign and publish Google Play internal bundle' }}
     needs: qualify
-    if: (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && github.event_name == 'workflow_dispatch' && github.repository == 'DruHustle/onesa-robot' && github.ref == 'refs/heads/main' && (inputs.platform == 'both' || inputs.platform == 'android')
+    # Only this job may mint a GitHub OIDC token, for keyless Google Play publishing.
+    permissions:
+      contents: read # check out the reviewed source
+      checks: read # confirm the source commit's required checks
+      id-token: write # mint this run's OIDC token for keyless Google Play only
+    if: (github.event.repository.private == false || vars.ONESA_PRIVATE_HOSTED_VALIDATION_ENABLED == 'true') && github.event_name == 'workflow_dispatch' && github.repository == 'DruHustle/onesa-robot' && github.ref == 'refs/heads/main' && (inputs.platform == 'both' || inputs.platform == 'android' || inputs.platform == 'android-console')
     environment: mobile-internal
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -95,21 +111,36 @@ jobs:
       RELEASE_SOURCE_SHA: ${{ inputs.source_sha }}
       ANDROID_PLAY_UPLOAD_ALIAS: ${{ vars.ANDROID_PLAY_UPLOAD_ALIAS }}
       ANDROID_PLAY_UPLOAD_CERT_SHA256: ${{ vars.ANDROID_PLAY_UPLOAD_CERT_SHA256 }}
+      # workload_identity_federation needs no JSON key; service_account_json stays the fallback.
+      GOOGLE_PLAY_AUTH_MODE: ${{ vars.GOOGLE_PLAY_AUTH_MODE || 'service_account_json' }}
+      GOOGLE_PLAY_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GOOGLE_PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL: ${{ vars.GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.11'
       - name: Recheck exact main source
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/mobile_release/release.py source --source-sha "$RELEASE_SOURCE_SHA" --build-number "$RELEASE_BUILD_NUMBER"
       - name: Check protected Android input names
+        if: inputs.platform == 'both' || inputs.platform == 'android'
         env:
           ANDROID_PLAY_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_PLAY_UPLOAD_KEYSTORE_BASE64 }}
           ANDROID_PLAY_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_PLAY_UPLOAD_STORE_PASSWORD }}
           ANDROID_PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_PLAY_UPLOAD_KEY_PASSWORD }}
-          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ env.GOOGLE_PLAY_AUTH_MODE == 'service_account_json' && secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || '' }}
         run: python3 scripts/mobile_release/release.py preflight --platform android
+      - name: Check protected signing inputs for the first Console upload
+        if: inputs.platform == 'android-console'
+        env:
+          ANDROID_PLAY_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_PLAY_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_PLAY_UPLOAD_STORE_PASSWORD }}
+          ANDROID_PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_PLAY_UPLOAD_KEY_PASSWORD }}
+        run: python3 scripts/mobile_release/release.py preflight --platform android --signing-only
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24.22.1'
@@ -133,12 +164,38 @@ jobs:
           ANDROID_PLAY_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_PLAY_UPLOAD_STORE_PASSWORD }}
           ANDROID_PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_PLAY_UPLOAD_KEY_PASSWORD }}
         run: python3 scripts/mobile_release/release.py sign --platform android --work "$RUNNER_TEMP/onesa-mobile-release"
-      - name: Upload verified bundle to existing internal track
+      - name: Recheck reviewed main and prepared source before delivery
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: python3 scripts/mobile_release/release.py source --source-sha "$RELEASE_SOURCE_SHA" --build-number "$RELEASE_BUILD_NUMBER" --work "$RUNNER_TEMP/onesa-mobile-release"
+      - name: Obtain a fresh Google Play token through GitHub OIDC
+        id: google_play_auth
+        if: (inputs.platform == 'both' || inputs.platform == 'android') && env.GOOGLE_PLAY_AUTH_MODE == 'workload_identity_federation' && inputs.play_console_reviewed == true && github.run_attempt == '1'
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.GOOGLE_PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 600s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Upload verified bundle to existing internal track
+        if: inputs.platform == 'both' || inputs.platform == 'android'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ env.GOOGLE_PLAY_AUTH_MODE == 'service_account_json' && secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || '' }}
+          GOOGLE_PLAY_ACCESS_TOKEN: ${{ steps.google_play_auth.outputs.access_token }}
           PLAY_CONSOLE_REVIEWED: ${{ inputs.play_console_reviewed }}
         run: python3 scripts/mobile_release/release.py upload --platform android --work "$RUNNER_TEMP/onesa-mobile-release"
+      - name: Retain the verified first-upload bundle directly for Play Console
+        if: success() && inputs.platform == 'android-console'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: ${{ runner.temp }}/onesa-mobile-release/artifacts/upload.aab
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
       - name: Retain only signed bundle and sanitized receipt
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -171,6 +228,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.11'
       - name: Recheck exact main source
         env:
           GITHUB_TOKEN: ${{ github.token }}

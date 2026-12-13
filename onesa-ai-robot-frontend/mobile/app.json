@@ -9,12 +9,12 @@
       "android"
     ],
     "ios": {
-      "bundleIdentifier": "eu.onesa.robot",
+      "bundleIdentifier": "onesa.robot",
       "buildNumber": "1",
       "supportsTablet": true
     },
     "android": {
-      "package": "eu.onesa.robot",
+      "package": "onesa.robot",
       "versionCode": 1,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -34,7 +34,8 @@
           "faceIDPermission": false
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "./plugins/with-scene-lifecycle"
     ],
     "updates": {
       "enabled": false
