@@ -14,7 +14,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from release import command, require, sha256
+from release import GOOGLE_PLAY_WIF, command, google_play_auth_mode, require, sha256
 
 APPLE = "https://api.appstoreconnect.apple.com"
 GOOGLE = "https://androidpublisher.googleapis.com"
@@ -73,6 +73,13 @@ def jwt(header, claims, key, *, ec=False):
 
 
 def google_token(private):
+    if google_play_auth_mode() == GOOGLE_PLAY_WIF:
+        # Minted by the pinned GitHub OIDC action after build/sign/source checks.
+        # A configured federation route must never fall back to a JSON key.
+        token = os.environ.get("GOOGLE_PLAY_ACCESS_TOKEN", "")
+        require(0 < len(token) <= 8192 and re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", token),
+                "Missing or invalid GOOGLE_PLAY_ACCESS_TOKEN from the Google federation step")
+        return token
     try:
         account = json.loads(os.environ["GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"])
     except (ValueError, KeyError):
@@ -188,6 +195,28 @@ def matching_apple_build(result, record):
     return matching[0] if matching else None
 
 
+def altool_help():
+    """Inspect both help streams without echoing tool output."""
+    try:
+        result = subprocess.run(["xcrun", "altool", "--help"], env={name: os.environ[name] for name in
+                                     ("PATH", "DEVELOPER_DIR", "TMPDIR", "LANG") if name in os.environ},
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+    except subprocess.TimeoutExpired:
+        raise ValueError("Apple upload tool help timed out") from None
+    except OSError:
+        raise ValueError("Apple upload tool help could not start") from None
+    require(result.returncode == 0, f"Apple upload tool help failed (exit {result.returncode})")
+    streams = (result.stdout or b"", result.stderr or b"")
+    require(sum(map(len, streams)) <= 256 * 1024, "Apple upload tool help exceeds bounds")
+    return streams
+
+
+def require_altool_key_path(streams):
+    require(any(re.search(rb"(?<![A-Za-z0-9_-])--p8-file-path(?![A-Za-z0-9_-])", stream)
+                for stream in streams),
+            "Installed altool does not advertise explicit API key-path support in either help stream")
+
+
 def upload_apple(record, artifact, private):
     token, key = apple_token(private)
     verify_apple_destination(record, token)
@@ -198,8 +227,7 @@ def upload_apple(record, artifact, private):
             "This marketing version/build already exists in App Store Connect; inspect it instead of re-uploading")
     # Modern Xcode altool reads an explicit private key path, not a user's home.
     # Validate before upload; both commands are bounded and no credential output is retained.
-    help_text = command("xcrun", "altool", "--help").decode(errors="replace")
-    require("--p8-file-path" in help_text, "Installed altool lacks explicit API key-path support; update the pinned runner toolchain")
+    require_altool_key_path(altool_help())
     auth = ("--apiKey", os.environ["APP_STORE_CONNECT_KEY_ID"], "--apiIssuer", os.environ["APP_STORE_CONNECT_ISSUER_ID"],
             "--p8-file-path", key)
     command("xcrun", "altool", "--validate-app", "-f", artifact, "-t", "ios", *auth, timeout=900)
@@ -243,9 +271,11 @@ def upload(config, record, platform, work, *, source_digest):
             and receipt.get("distribution") == "signed-not-uploaded", "Signed artifact/receipt changed before upload")
     with tempfile.TemporaryDirectory(prefix="provider-credential-", dir=work) as directory:
         private = Path(directory)
+        # Obtain provider access before recording that an upload has started.
+        google_access = google_token(private) if platform == "android" else None
         receipt["distribution"] = "upload-started-outcome-unknown"
         receipt_file.write_text(json.dumps(receipt, indent=2) + "\n")
-        result = upload_google(record, artifact, google_token(private)) if platform == "android" else upload_apple(record, artifact, private)
+        result = upload_google(record, artifact, google_access) if platform == "android" else upload_apple(record, artifact, private)
     receipt.update(result)
     receipt_file.write_text(json.dumps(receipt, indent=2) + "\n")
     print(result["distribution"], record["appId"], record["version"], "build", record["buildNumber"])

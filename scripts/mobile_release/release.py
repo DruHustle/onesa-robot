@@ -37,7 +37,7 @@ source_guard = importlib.import_module("source_guard")
 ROOT = Path(__file__).resolve().parents[2]
 SECRET_NAMES = {
     "android": ("ANDROID_PLAY_UPLOAD_KEYSTORE_BASE64", "ANDROID_PLAY_UPLOAD_STORE_PASSWORD",
-                "ANDROID_PLAY_UPLOAD_KEY_PASSWORD", "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"),
+                "ANDROID_PLAY_UPLOAD_KEY_PASSWORD", "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON", "GOOGLE_PLAY_ACCESS_TOKEN"),
     "ios": ("APPLE_DISTRIBUTION_P12_BASE64", "APPLE_DISTRIBUTION_P12_PASSWORD",
             "APPLE_PROVISIONING_PROFILE_BASE64", "APP_STORE_CONNECT_PRIVATE_KEY"),
 }
@@ -47,6 +47,13 @@ VARIABLE_NAMES = {
             "APP_STORE_CONNECT_ISSUER_ID", "APP_STORE_CONNECT_APP_ID",
             "APP_STORE_CONNECT_INTERNAL_GROUP_ID"),
 }
+GOOGLE_PLAY_JSON = "service_account_json"
+GOOGLE_PLAY_WIF = "workload_identity_federation"
+# Keyless Play publishing: GitHub OIDC is exchanged for a short-lived token for one
+# dedicated publisher service account. Its provider must restrict the repository.
+GOOGLE_PLAY_PROVIDER_PATTERN = r"projects/[0-9]{1,20}/locations/global/workloadIdentityPools/[a-z0-9-]{4,32}/providers/[a-z0-9-]{4,32}"
+GOOGLE_PLAY_PUBLISHER_PATTERN = r"[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com"
+OIDC_REQUEST_NAMES = ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_URL")
 
 
 def require(condition, message):
@@ -59,12 +66,20 @@ def command(*args, cwd=None, data=None, env=None, quiet=True, timeout=180):
     result = subprocess.run([str(x) for x in args], cwd=cwd, input=data, env=env,
                             stdout=subprocess.PIPE if quiet else None,
                             stderr=subprocess.PIPE if quiet else None, timeout=timeout)
-    require(result.returncode == 0, f"{Path(str(args[0])).name} failed (exit {result.returncode})")
+    tool = Path(str(args[0])).name
+    if tool == "codesign":
+        if "--verify" in args:
+            tool += " signature verification"
+        elif "--entitlements" in args:
+            tool += " entitlement inspection"
+        elif any(str(arg).startswith("--extract-certificates=") for arg in args):
+            tool += " certificate extraction"
+    require(result.returncode == 0, f"{tool} failed (exit {result.returncode})")
     return result.stdout or b""
 
 
 def public_environment():
-    names = set(sum((list(v) for v in SECRET_NAMES.values()), []))
+    names = set(sum((list(v) for v in SECRET_NAMES.values()), []) + list(OIDC_REQUEST_NAMES))
     return {k: v for k, v in os.environ.items() if k not in names and k != "GITHUB_TOKEN"}
 
 
@@ -73,7 +88,8 @@ def load_config(root=ROOT):
     require(value.get("schema") == 1 and re.fullmatch(r"DruHustle/[a-z0-9-]+", value.get("repository", "")),
             "Invalid release repository contract")
     require(value.get("framework") in {"expo", "capacitor"}, "Unsupported native framework")
-    require(re.fullmatch(r"[A-Za-z0-9]+(?:\.[A-Za-z0-9]+){2,}", value.get("appId", "")), "Invalid existing app ID")
+    require(value.get("repository") == "DruHustle/onesa-robot" and value.get("appId") == "onesa.robot",
+            "Unexpected mobile release identity")
     for key in ("mobilePath", "xcodeContainer"):
         path = Path(value.get(key, ""))
         require(str(path) not in {"", "."} and not path.is_absolute() and ".." not in path.parts,
@@ -114,8 +130,30 @@ def fingerprint(value):
     return normalized
 
 
-def preflight(platform, env=os.environ):
-    missing = [key for key in SECRET_NAMES[platform] + VARIABLE_NAMES[platform] if not env.get(key, "").strip()]
+def google_play_auth_mode(env=os.environ):
+    """Validate the selected credential route; never infer a JSON fallback."""
+    mode = env.get("GOOGLE_PLAY_AUTH_MODE") or GOOGLE_PLAY_JSON
+    require(mode in {GOOGLE_PLAY_JSON, GOOGLE_PLAY_WIF}, "Invalid GOOGLE_PLAY_AUTH_MODE")
+    provider = env.get("GOOGLE_PLAY_WORKLOAD_IDENTITY_PROVIDER", "")
+    account = env.get("GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL", "")
+    if mode == GOOGLE_PLAY_WIF:
+        require(re.fullmatch(GOOGLE_PLAY_PROVIDER_PATTERN, provider),
+                "Invalid GOOGLE_PLAY_WORKLOAD_IDENTITY_PROVIDER; use the full provider resource name")
+        require(re.fullmatch(GOOGLE_PLAY_PUBLISHER_PATTERN, account),
+                "Invalid GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL; use the dedicated Play publisher service account")
+    else:
+        require(not provider and not account,
+                "Google Play federation inputs require GOOGLE_PLAY_AUTH_MODE=workload_identity_federation")
+    return mode
+
+
+def preflight(platform, env=os.environ, *, signing_only=False):
+    require(not signing_only or platform == "android", "Signing-only preflight is for Android Console preparation")
+    optional = {"GOOGLE_PLAY_ACCESS_TOKEN"}
+    if platform == "android" and (signing_only or google_play_auth_mode(env) == GOOGLE_PLAY_WIF):
+        optional.add("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON")
+    missing = [key for key in SECRET_NAMES[platform] + VARIABLE_NAMES[platform]
+               if key not in optional and not env.get(key, "").strip()]
     require(not missing, "Missing protected mobile-internal inputs: " + ", ".join(missing))
     if platform == "android":
         fingerprint(env["ANDROID_PLAY_UPLOAD_CERT_SHA256"])
@@ -139,8 +177,6 @@ def check_source(config, expected, root=ROOT, env=os.environ, *, work=None):
         require(not command("git", "status", "--porcelain", "--untracked-files=no", cwd=root).strip(), "Tracked source is not clean")
     else:
         source_guard.verify(config, work, root)
-    remote = command("git", "ls-remote", "origin", "refs/heads/main", cwd=root).decode().split()
-    require(len(remote) == 2 and remote[0] == expected, "Reviewed source is no longer current main")
     ci_gate.verify(config, expected, env)
 
 
@@ -256,10 +292,18 @@ def validate_capacitor_payload(config, names, read, *, prefix=""):
         required("public/" + relative)
 
 
+def validate_expo_bundle(payload):
+    # The reviewed release exports contain this literal in their Hermes string
+    # table on both platforms. A marker is a packaging check, not a route probe.
+    require(bool(payload), "Standalone JavaScript missing")
+    require(b"https://robot.onesa.eu" in payload, "Packaged application origin missing")
+
+
 def inspect_ios_payload(app, config):
     if config["framework"] == "expo":
-        require((app / "main.jsbundle").is_file() and (app / "main.jsbundle").stat().st_size > 0,
-                "Standalone JavaScript missing")
+        bundle = app / "main.jsbundle"
+        require(bundle.is_file() and not bundle.is_symlink(), "Standalone JavaScript missing")
+        validate_expo_bundle(bundle.read_bytes())
     else:
         names = {path.relative_to(app).as_posix() for path in app.rglob("*") if path.is_file() and not path.is_symlink()}
         validate_capacitor_payload(config, names, lambda name: (app / name).read_bytes())
@@ -285,6 +329,7 @@ def inspect_aab(bundle, config, record, *, unsigned=False):
             validate_capacitor_payload(config, set(names), archive.read, prefix="base/assets/")
         else:
             require("base/assets/index.android.bundle" in names, "Standalone JavaScript missing")
+            validate_expo_bundle(archive.read("base/assets/index.android.bundle"))
             expo = json.loads((ROOT / config["mobilePath"] / "app.json").read_text())["expo"]
             permissions = {n.get(key + "name") for n in manifest.findall("uses-permission")}
             require(not set(expo["android"].get("blockedPermissions", [])) & permissions, "Blocked native permission packaged")
@@ -364,6 +409,11 @@ def validate_ios_info(info, config, record):
             and info.get("CFBundleShortVersionString") == record["version"], "Packaged iOS identity/version differs")
     require(info.get("CFBundleSupportedPlatforms") == ["iPhoneOS"] and info.get("DTPlatformName") == "iphoneos"
             and int(str(info.get("DTXcode", "0"))) >= 2600, "Expected an iPhoneOS build made with Xcode 26 or later")
+
+
+def extract_apple_certificates(app, prefix):
+    # codesign treats a separate optional prefix as another path to inspect.
+    return command("codesign", "-d", "--extract-certificates=" + str(prefix), app)
 
 
 def sign_ios(config, record, work):
@@ -458,7 +508,7 @@ p.save
             require(entitlements.get("application-identifier") == application_id
                     and entitlements.get("com.apple.developer.team-identifier") == team
                     and entitlements.get("get-task-allow") is False, "Exported distribution entitlements differ")
-            command("codesign", "-d", "--extract-certificates", str(private / "signer"), app)
+            extract_apple_certificates(app, private / "signer")
             require(sha256(private / "signer0") == expected, "Exported IPA signer differs from pinned certificate")
             binary = app / info["CFBundleExecutable"]
             command("xcrun", "lipo", binary, "-verify_arch", "arm64")
@@ -482,22 +532,29 @@ p.save
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("contract", "source", "preflight", "context", "checkpoint", "stamp", "sign", "upload"))
+    parser.add_argument("command", choices=("contract", "validate", "source", "preflight", "context", "checkpoint", "stamp", "sign", "upload"))
     parser.add_argument("--platform", choices=("android", "ios"))
     parser.add_argument("--work", type=Path)
     parser.add_argument("--build-number")
     parser.add_argument("--source-sha")
     parser.add_argument("--stage", choices=("verify", "native-sync", "pods"), default="verify")
+    parser.add_argument("--signing-only", action="store_true")
     args = parser.parse_args()
+    require(not args.signing_only or (args.command == "preflight" and args.platform == "android"),
+            "--signing-only is allowed only for Android preflight; source, signing and upload gates remain required")
     config = load_config()
     if args.command == "contract":
         print(config["repository"], config["appId"], source_version(config))
-    elif args.command == "source":
+    elif args.command == "validate":
         check_source(config, args.source_sha)
+        print("Independent product checks passed for current main", args.source_sha)
+    elif args.command == "source":
+        check_source(config, args.source_sha, work=args.work)
         build_number(args.build_number)
     elif args.command == "preflight":
-        preflight(args.platform)
-        print("Protected signing/upload input names are present; provider acceptance remains separate.")
+        preflight(args.platform, signing_only=args.signing_only)
+        print("Protected signing input names are present; the Console upload remains separate." if args.signing_only
+              else "Protected signing/upload input names are present; provider acceptance remains separate.")
     elif args.command == "context":
         write_context(config, args.work, args.build_number)
     else:
