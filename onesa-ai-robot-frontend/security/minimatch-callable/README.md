@@ -1,13 +1,14 @@
 # Robot contract-tool minimatch adapter
 
 This private, independently packaged adapter exposes the callable `minimatch`
-function from exactly `minimatch@11.0.8`. Only `@redocly/openapi-core@1.34.20`,
+function from exactly `minimatch@11.0.12`. Only `@redocly/openapi-core@1.34.20`,
 whose installed URL/header matcher calls `require('minimatch')(url, pattern)`,
 receives the override. No legacy matcher implementation is included, and this is
 not a general compatibility layer for the entire minimatch 5 API.
 
 The upstream release includes fixes for GHSA-g3hv-75wg-m249,
-GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75.
+GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75,
+GHSA-3924-r96c-gp9w, GHSA-2mvf-44v5-7m6v and GHSA-49wm-jrhm-7jr8.
 Its bounded preprocessing and matcher remain unchanged. The `minimatch-fixed`
 alias avoids self-resolution when the adapter is installed as `minimatch`.
 The lockfile retains the official registry archive and integrity; `UPSTREAM.json`
