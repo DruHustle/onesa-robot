@@ -331,6 +331,7 @@ def test_context_adapter_matches_actual_v1_shape_and_preserves_snapshot_provenan
     asset = inspection.import_context(request, time.time())
     import hashlib
 
+    assert asset.source.startswith("Onesa AI robotics/v1 file")
     assert asset.source_sha256 == hashlib.sha256(request.document.encode()).hexdigest()
     assert asset.source_asset_id == raw["asset"]["id"]
     assert len(asset.imported_telemetry) == 3

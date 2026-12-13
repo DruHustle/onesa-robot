@@ -323,7 +323,7 @@ def import_context(request: ContextRequest, clock: float) -> Asset:
             parse_constant=lambda _: (_ for _ in ()).throw(ValueError("Nonfinite context number")),
         )
         if type(data.get("contract_version")) is not int or data["contract_version"] != 1:
-            raise ValueError("Expected the AI Platform robotics/v1 export")
+            raise ValueError("Expected the Onesa AI robotics/v1 export")
         caps = data["capabilities"]
         if caps["read_only"] is not True or caps["actuation"] is not False:
             raise ValueError("Only a read-only robotics context is supported")
@@ -378,7 +378,7 @@ def import_context(request: ContextRequest, clock: float) -> Asset:
             )
         snapshot = PUMP.model_copy(
             update={
-                "source": "AI Platform robotics/v1 file; untrusted operator-reviewed export",
+                "source": "Onesa AI robotics/v1 file (untrusted operator-reviewed export)",
                 "source_asset_id": asset_id,
                 "source_asset_name": data["asset"]["name"],
                 "source_asset_revision": data["asset"].get("revision"),
