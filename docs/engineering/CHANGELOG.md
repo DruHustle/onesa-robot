@@ -5,7 +5,7 @@
 The internal store release workflow can publish to Google Play without a
 service-account JSON key, and it can prepare the first bundle that Play Console
 must receive by hand. Ported from onesa-mobile #71 (`a6ac7b4`), which ported
-smart-farmer's implementation. The store identity stays `eu.onesa.robot`,
+smart-farmer's implementation. The target store identity is `onesa.robot`,
 displayed as "Onesa Robot".
 
 - **Keyless publishing:** `GOOGLE_PLAY_AUTH_MODE=workload_identity_federation`.

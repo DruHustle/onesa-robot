@@ -58,11 +58,10 @@ the artifact digest; the previous unconditional dirty-tree exception is absent.
 
 ## Store identity
 
-Store builds use the permanent identifier `eu.onesa.robot` on both platforms: the
-iOS bundle ID and the Android `applicationId`. A store identifier cannot change
-after its first upload. Create the App Store Connect record and the Google Play app
-for `eu.onesa.robot`, both named **Onesa Robot**, which matches the on-device
-display name.
+**Onesa Robot** uses `onesa.robot` as both the iOS bundle identifier and the
+Android application ID. Verify matching App Store Connect and Google Play records
+and signing profiles before any upload. The sign-in callback remains
+`onesarobot://account/callback`.
 
 See `.github/mobile-release.json` for this product's package, Xcode target and app ID.
 A mismatched package, version, signing certificate, Apple team or provisioning

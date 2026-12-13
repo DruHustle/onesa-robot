@@ -103,11 +103,11 @@ jobs:
           adb -s emulator-5564 shell input keyevent KEYCODE_WAKEUP
           adb -s emulator-5564 shell wm dismiss-keyguard
           timeout 90 adb -s emulator-5564 install --no-streaming "$RUNNER_TEMP/native/internal-test.apk"
-          timeout 45 adb -s emulator-5564 shell am start -W -n eu.onesa.robot/.MainActivity
+          timeout 45 adb -s emulator-5564 shell am start -W -n onesa.robot/.MainActivity
           for ((attempt=1; attempt<=24; attempt++)); do
             if timeout 15 adb -s emulator-5564 shell uiautomator dump /sdcard/onesa-screen.xml >/dev/null &&
                timeout 10 adb -s emulator-5564 pull /sdcard/onesa-screen.xml "$RUNNER_TEMP/screen.xml" >/dev/null &&
-               grep -qi 'sign in with onesa' "$RUNNER_TEMP/screen.xml" && grep -q 'package="eu.onesa.robot"' "$RUNNER_TEMP/screen.xml"; then exit 0; fi
+               grep -qi 'sign in with onesa' "$RUNNER_TEMP/screen.xml" && grep -q 'package="onesa.robot"' "$RUNNER_TEMP/screen.xml"; then exit 0; fi
             sleep 2
           done
           echo 'Installed application did not render its Onesa sign-in action.'
@@ -126,7 +126,7 @@ jobs:
           test -n "$app" && test -f "$app/main.jsbundle"
           grep -aF "$EXPO_PUBLIC_ROBOT_API_ORIGIN" "$app/main.jsbundle" >/dev/null
           xcrun simctl install "$udid" "$app"
-          xcrun simctl launch "$udid" eu.onesa.robot
+          xcrun simctl launch "$udid" onesa.robot
           mkdir -p "$RUNNER_TEMP/native"
           ditto -c -k --keepParent "$app" "$RUNNER_TEMP/native/iphone-simulator.zip"
           cd "$RUNNER_TEMP/native"

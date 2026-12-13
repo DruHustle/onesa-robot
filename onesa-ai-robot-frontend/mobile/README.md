@@ -1,6 +1,6 @@
 # Onesa Robot mobile
 
-Install Node 24, then run `npm ci --ignore-scripts`, `npm test` and `npm run prebuild`. Use `npm run android` with the Android SDK or `npm run ios` on macOS with Xcode. The Android and iOS targets use the pinned Expo template. Product build 0.1.0 (1) uses application ID `eu.onesa.robot`.
+Install Node 24, then run `npm ci --ignore-scripts`, `npm test` and `npm run prebuild`. Use `npm run android` with the Android SDK or `npm run ios` on macOS with Xcode. The Android and iOS targets use the pinned Expo template. Product build 0.1.0 (1) uses application ID `onesa.robot`.
 
 The API origin is selected at native build time with `EXPO_PUBLIC_ROBOT_API_ORIGIN`. If unset, the client targets the production `https://robot.onesa.eu` origin. Set it to the exact HTTPS staging origin (for example, `https://onesa-ai-robot-backend-staging.onrender.com`) when building a staging candidate. Only the exact production origin `https://robot.onesa.eu` and approved staging API origin `https://onesa-ai-robot-backend-staging.onrender.com` are accepted; paths, query strings, credentials, non-HTTPS schemes and unrelated hosts fail closed. Expo embeds this public routing value in the bundle; never place credentials or tokens in it.
 
@@ -99,7 +99,7 @@ backend operator/observer acceptance on the exact release candidate.
 
 The release candidate preserves this existing native operator app and its managed
 Onesa identity, MFA, task ownership and independent Stop behavior. Package and
-callback identities remain `eu.onesa.robot` and `onesarobot://account/callback`.
+callback identities remain `onesa.robot` and `onesarobot://account/callback`.
 The Expo compatibility patch is pinned to 57.0.34; the existing React Native
 0.86.3, React 19.2.3 and native controller dependencies remain unchanged.
 Both projects are generated from the exact installed Expo template; generated

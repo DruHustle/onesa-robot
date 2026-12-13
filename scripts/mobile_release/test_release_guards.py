@@ -19,6 +19,24 @@ import source_guard
 import upload
 
 
+class ProductIdentityTests(unittest.TestCase):
+    def test_release_uses_only_the_approved_product_and_identifier(self):
+        config = release.load_config()
+        self.assertEqual(config["appId"], "onesa.robot")
+        self.assertEqual(config["repository"], "DruHustle/onesa-robot")
+        release.source_version(config)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / ".github/mobile-release.json"
+            manifest.parent.mkdir()
+            for change in ({"appId": "eu." + config["appId"]}, {"appId": "onesa.other"},
+                           {"appId": config["appId"] + ".bench"}, {"repository": "DruHustle/other"}):
+                with self.subTest(change=change):
+                    manifest.write_text(json.dumps({**config, **change}))
+                    with self.assertRaisesRegex(ValueError, "Unexpected mobile release identity"):
+                        release.load_config(root)
+
+
 class SourceGuardTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
