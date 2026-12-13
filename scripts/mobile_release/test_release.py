@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -14,6 +15,20 @@ import upload
 
 
 class ReleaseContractTests(unittest.TestCase):
+    def test_codesign_certificate_prefix_is_an_attached_option(self):
+        prefix = Path("private dir/signer")
+        app = Path("Payload/Test App.app")
+        with patch.object(release, "command") as command:
+            release.extract_apple_certificates(app, prefix)
+        command.assert_called_once_with("codesign", "-d", "--extract-certificates=private dir/signer", app)
+
+    def test_codesign_failure_reports_phase_without_arguments(self):
+        result = subprocess.CompletedProcess([], 1, b"", b"sensitive output")
+        with patch.object(release.subprocess, "run", return_value=result):
+            with self.assertRaises(ValueError) as failure:
+                release.extract_apple_certificates(Path("private.app"), Path("private/signer"))
+        self.assertEqual(str(failure.exception), "codesign certificate extraction failed (exit 1)")
+
     def setUp(self):
         self.config = {"appId": "eu.onesa.fixture", "framework": "expo", "mobilePath": "mobile", "scheme": "Fixture"}
         self.record = {"appId": "eu.onesa.fixture", "version": "1.2.3", "buildNumber": "17"}
@@ -26,6 +41,7 @@ class ReleaseContractTests(unittest.TestCase):
 
     def test_all_credential_names_are_removed_from_build_children(self):
         values = {name: "synthetic" for names in release.SECRET_NAMES.values() for name in names}
+        values.update({name: "synthetic" for name in release.OIDC_REQUEST_NAMES})
         with patch.dict(os.environ, {**values, "GITHUB_TOKEN": "synthetic", "CI": "1"}):
             env = release.public_environment()
         self.assertEqual(env["CI"], "1")
@@ -46,16 +62,52 @@ class ReleaseContractTests(unittest.TestCase):
 
     def test_source_must_be_canonical_main_and_still_current_before_upload(self):
         sha = "a" * 40
-        config = {"repository": "DruHustle/fixture"}
-        env = {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REF": "refs/heads/main",
-               "GITHUB_REPOSITORY": config["repository"], "GITHUB_SHA": sha}
-        with patch("release.command", side_effect=[sha.encode(), b"", (sha + "\trefs/heads/main").encode()]), patch("release.ci_gate.verify") as checks:
+        config = {"repository": "DruHustle/fixture", "requiredChecks": ["verify"]}
+        env = {
+            "GITHUB_EVENT_NAME": "workflow_dispatch",
+            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_REPOSITORY": config["repository"],
+            "GITHUB_SHA": sha,
+            "GITHUB_TOKEN": "synthetic-read-only-token",
+            "GITHUB_RUN_ID": "99",
+        }
+        check = {
+            "name": "verify",
+            "head_sha": sha,
+            "status": "completed",
+            "conclusion": "success",
+            "app": {"id": 15368, "slug": "github-actions"},
+            "details_url": "https://github.com/DruHustle/fixture/actions/runs/10/job/1",
+            "id": 1,
+        }
+        checks = {"total_count": 1, "check_runs": [check]}
+        main = {"ref": "refs/heads/main", "object": {"type": "commit", "sha": sha}}
+        with (
+            patch("release.command", side_effect=[sha.encode(), b""]),
+            patch("urllib.request.build_opener") as opener,
+        ):
+            response = opener.return_value.open.return_value.__enter__.return_value
+            response.read.side_effect = [json.dumps(checks).encode(), json.dumps(main).encode()]
             release.check_source(config, sha, env=env)
-        checks.assert_called_once_with(config, sha, env)
+            request = opener.return_value.open.call_args.args[0]
+            self.assertEqual(
+                request.full_url,
+                "https://api.github.com/repos/DruHustle/fixture/git/ref/heads/main",
+            )
+            self.assertEqual(request.get_header("Authorization"), "Bearer " + env["GITHUB_TOKEN"])
+            self.assertIs(opener.call_args.args[0], release.ci_gate.NoRedirect)
         with patch("release.command") as run, self.assertRaises(ValueError):
-            release.check_source(config, sha, env={**env, "GITHUB_REF": "refs/heads/topic"})
+            release.check_source(
+                config, sha, env={**env, "GITHUB_REF": "refs/heads/topic"}
+            )
         run.assert_not_called()
-        with patch("release.command", side_effect=[sha.encode(), b"", ("b" * 40 + "\trefs/heads/main").encode()]), self.assertRaises(ValueError):
+        with (
+            patch("release.command", side_effect=[sha.encode(), b""]),
+            patch("release.ci_gate.read_repository", side_effect=[checks, {
+                **main, "object": {"type": "commit", "sha": "b" * 40},
+            }]),
+            self.assertRaisesRegex(ValueError, "current main"),
+        ):
             release.check_source(config, sha, env=env)
 
     def profile(self):
@@ -154,6 +206,128 @@ class ReleaseContractTests(unittest.TestCase):
         self.assertEqual(upload.matching_apple_build(result, self.record)["id"], "b")
         result["included"][0]["attributes"]["version"] = "1.2.2"
         self.assertIsNone(upload.matching_apple_build(result, self.record))
+
+
+class GooglePlayAuthTests(unittest.TestCase):
+    def setUp(self):
+        self.signing = {"ANDROID_PLAY_UPLOAD_KEYSTORE_BASE64": "synthetic-keystore",
+                        "ANDROID_PLAY_UPLOAD_STORE_PASSWORD": "synthetic-store-password",
+                        "ANDROID_PLAY_UPLOAD_KEY_PASSWORD": "synthetic-key-password",
+                        "ANDROID_PLAY_UPLOAD_ALIAS": "fixture", "ANDROID_PLAY_UPLOAD_CERT_SHA256": "a" * 64}
+        self.wif = {"GOOGLE_PLAY_AUTH_MODE": "workload_identity_federation",
+                    "GOOGLE_PLAY_WORKLOAD_IDENTITY_PROVIDER": "projects/123456789012/locations/global/workloadIdentityPools/fixture-github/providers/github",
+                    "GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL": "fixture-play-publisher@fixture-releases.iam.gserviceaccount.com"}
+        self.account = {"type": "service_account", "token_uri": "https://oauth2.googleapis.com/token",
+                        "client_email": "fixture@synthetic.iam.gserviceaccount.com", "private_key": "synthetic-private-key"}
+
+    def test_json_remains_the_default_and_requires_the_legacy_secret(self):
+        for mode in (None, "", "service_account_json"):
+            env = {**self.signing}
+            if mode is not None:
+                env["GOOGLE_PLAY_AUTH_MODE"] = mode
+            with self.subTest(mode=mode):
+                self.assertEqual(release.google_play_auth_mode(env), "service_account_json")
+                with self.assertRaisesRegex(ValueError, "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"):
+                    release.preflight("android", env)
+                release.preflight("android", {**env, "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON": json.dumps(self.account)})
+
+    def test_wif_preflight_requires_signing_configuration_but_not_json_or_access_token(self):
+        env = {**self.signing, **self.wif}
+        release.preflight("android", env)
+        for name in self.signing:
+            missing = {key: value for key, value in env.items() if key != name}
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, name):
+                release.preflight("android", missing)
+
+    def test_console_preflight_needs_every_signing_input_without_a_google_credential(self):
+        with patch("release.google_play_auth_mode") as google_config:
+            release.preflight("android", self.signing, signing_only=True)
+        google_config.assert_not_called()
+        for name in self.signing:
+            missing = {key: value for key, value in self.signing.items() if key != name}
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, name):
+                release.preflight("android", missing, signing_only=True)
+        with self.assertRaisesRegex(ValueError, "fingerprint"):
+            release.preflight("android", {**self.signing, "ANDROID_PLAY_UPLOAD_CERT_SHA256": "not-a-pin"}, signing_only=True)
+        # A separate signing-only preflight cannot carry a bypass into an ordinary release.
+        with self.assertRaisesRegex(ValueError, "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"):
+            release.preflight("android", self.signing)
+
+    def test_signing_only_cli_cannot_bypass_source_signing_or_upload_gates(self):
+        for command, platform in (("source", "android"), ("sign", "android"),
+                                  ("upload", "android"), ("preflight", "ios")):
+            argv = ["release.py", command, "--platform", platform, "--signing-only"]
+            with self.subTest(command=command, platform=platform), patch.object(sys, "argv", argv), \
+                    patch("release.load_config") as config, patch("upload.upload") as provider:
+                with self.assertRaisesRegex(ValueError, "allowed only for Android preflight"):
+                    release.main()
+                config.assert_not_called()
+                provider.assert_not_called()
+
+    def test_invalid_or_ambiguous_modes_do_not_select_a_credential_fallback(self):
+        for mode in ("wif", "WORKLOAD_IDENTITY_FEDERATION", "workload_identity_federation ", "service_account_json\n"):
+            with self.subTest(mode=mode), self.assertRaisesRegex(ValueError, "GOOGLE_PLAY_AUTH_MODE"):
+                release.google_play_auth_mode({**self.wif, "GOOGLE_PLAY_AUTH_MODE": mode})
+        for mode in (None, "", "service_account_json"):
+            for field in ("GOOGLE_PLAY_WORKLOAD_IDENTITY_PROVIDER", "GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL"):
+                env = {field: self.wif[field]}
+                if mode is not None:
+                    env["GOOGLE_PLAY_AUTH_MODE"] = mode
+                with self.subTest(mode=mode, field=field), self.assertRaisesRegex(ValueError, "GOOGLE_PLAY_AUTH_MODE"):
+                    release.google_play_auth_mode(env)
+
+    def test_wif_rejects_missing_or_malformed_identities(self):
+        provider = self.wif["GOOGLE_PLAY_WORKLOAD_IDENTITY_PROVIDER"]
+        invalid = {"GOOGLE_PLAY_WORKLOAD_IDENTITY_PROVIDER": ["", provider + "/", "https://iam.googleapis.com/" + provider,
+                       provider.replace("123456789012", "fixture-releases"), provider.replace("global", "us-central1"),
+                       provider + "\n", provider.replace("/providers/github", "")],
+                   "GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL": ["", "someone@example.com", "fixture@gmail.com",
+                       self.wif["GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL"] + " ",
+                       "fixture-play-publisher@fixture-releases.iam.gserviceaccount.com.example"]}
+        for name, values in invalid.items():
+            for value in values:
+                with self.subTest(name=name, value=value), self.assertRaisesRegex(ValueError, name):
+                    release.preflight("android", {**self.signing, **self.wif, name: value})
+        for name in invalid:
+            with self.subTest(missing=name), self.assertRaisesRegex(ValueError, name):
+                release.preflight("android", {**self.signing, **{key: value for key, value in self.wif.items() if key != name}})
+
+    def test_wif_uses_the_supplied_token_without_json_exchange_or_credential_files(self):
+        env = {**self.wif, "GOOGLE_PLAY_ACCESS_TOKEN": "synthetic.short-lived-token",
+               "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON": "stale-json-must-not-be-read"}
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, env, clear=True), \
+                patch("upload.jwt") as jwt, patch("upload.request") as oauth:
+            self.assertEqual(upload.google_token(Path(directory)), env["GOOGLE_PLAY_ACCESS_TOKEN"])
+            jwt.assert_not_called()
+            oauth.assert_not_called()
+            self.assertEqual(list(Path(directory).iterdir()), [])
+
+    def test_wif_missing_or_malformed_tokens_cannot_fall_back_to_a_json_key(self):
+        for token in (None, "", "synthetic token", "synthetic\ntoken", "synthetic;token", "x" * 8193):
+            env = {**self.wif, "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON": json.dumps(self.account)}
+            if token is not None:
+                env["GOOGLE_PLAY_ACCESS_TOKEN"] = token
+            with self.subTest(token_length=None if token is None else len(token)), tempfile.TemporaryDirectory() as directory, \
+                    patch.dict(os.environ, env, clear=True), patch("upload.jwt") as jwt, patch("upload.request") as oauth:
+                with self.assertRaisesRegex(ValueError, "GOOGLE_PLAY_ACCESS_TOKEN") as caught:
+                    upload.google_token(Path(directory))
+                self.assertNotIn("synthetic", str(caught.exception))
+                jwt.assert_not_called()
+                oauth.assert_not_called()
+                self.assertEqual(list(Path(directory).iterdir()), [])
+
+    def test_legacy_json_keeps_its_original_scope_and_ignores_unselected_access_token(self):
+        env = {"GOOGLE_PLAY_AUTH_MODE": "service_account_json", "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON": json.dumps(self.account),
+               "GOOGLE_PLAY_ACCESS_TOKEN": "unselected-token"}
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, env, clear=True), \
+                patch("upload.jwt", return_value="synthetic-assertion") as jwt, \
+                patch("upload.request", return_value={"access_token": "synthetic-json-token", "token_type": "Bearer"}) as oauth:
+            private = Path(directory)
+            self.assertEqual(upload.google_token(private), "synthetic-json-token")
+            jwt.assert_called_once()
+            self.assertEqual(jwt.call_args.args[1]["scope"], "https://www.googleapis.com/auth/androidpublisher")
+            self.assertEqual(oauth.call_args.args, ("POST", "https://oauth2.googleapis.com/token"))
+            self.assertEqual((private / "google.pem").stat().st_mode & 0o777, 0o600)
 
 
 class PlayTransactionTests(unittest.TestCase):

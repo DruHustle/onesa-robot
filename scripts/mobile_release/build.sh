@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # No signing/provider credentials belong in this dependency/build process.
 set -euo pipefail
+# Dependency scripts and compilers must not inherit the job's OIDC minting inputs.
+unset ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL GOOGLE_PLAY_ACCESS_TOKEN
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 action=${1:?Use quality, prepare, or android}
@@ -67,12 +69,23 @@ case "$action" in
     # Expo templates may contain a debug signing stanza. Disable it for the
     # generated release task and independently reject any signed input later.
     cat > "$work/unsigned.gradle" <<'GRADLE'
-gradle.projectsEvaluated {
-  def app = rootProject.findProject(':app')
-  if (app == null || !app.plugins.hasPlugin('com.android.application')) {
-    throw new GradleException('Expected one Android app project')
+// Register before project evaluation. Android locks the DSL before
+// projectsEvaluated, and the included React Native builds have no :app.
+if (gradle.parent == null) {
+  gradle.beforeProject { project ->
+    if (project.path == ':app') {
+      project.pluginManager.withPlugin('com.android.application') {
+        project.extensions.getByName('androidComponents').finalizeDsl { dsl ->
+          dsl.buildTypes.getByName('release').signingConfig = null
+        }
+      }
+    }
   }
-  app.android.buildTypes.release.signingConfig = null
+  gradle.projectsEvaluated {
+    if (!gradle.rootProject.findProject(':app')?.plugins?.hasPlugin('com.android.application')) {
+      throw new GradleException('Expected one Android app project')
+    }
+  }
 }
 GRADLE
     cd "$mobile"
