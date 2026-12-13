@@ -15,6 +15,20 @@ import upload
 
 
 class ReleaseContractTests(unittest.TestCase):
+    def test_codesign_certificate_prefix_is_an_attached_option(self):
+        prefix = Path("private dir/signer")
+        app = Path("Payload/Test App.app")
+        with patch.object(release, "command") as command:
+            release.extract_apple_certificates(app, prefix)
+        command.assert_called_once_with("codesign", "-d", "--extract-certificates=private dir/signer", app)
+
+    def test_codesign_failure_reports_phase_without_arguments(self):
+        result = subprocess.CompletedProcess([], 1, b"", b"sensitive output")
+        with patch.object(release.subprocess, "run", return_value=result):
+            with self.assertRaises(ValueError) as failure:
+                release.extract_apple_certificates(Path("private.app"), Path("private/signer"))
+        self.assertEqual(str(failure.exception), "codesign certificate extraction failed (exit 1)")
+
     def setUp(self):
         self.config = {"appId": "eu.onesa.fixture", "framework": "expo", "mobilePath": "mobile", "scheme": "Fixture"}
         self.record = {"appId": "eu.onesa.fixture", "version": "1.2.3", "buildNumber": "17"}
