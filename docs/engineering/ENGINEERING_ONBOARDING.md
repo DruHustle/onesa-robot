@@ -90,7 +90,7 @@ replay. Threshold/discrepancy findings mean a completed inspection; interrupted
 and timed-out runs explicitly require a new run after reset. Missing/stale/unit
 scenarios exercise unknown evidence. The display-only profile is unsupported.
 
-The synthetic workflow needs neither AI Platform nor model/GPU credentials.
+The synthetic workflow needs neither Onesa AI nor model/GPU credentials.
 Optional AI file import remains off unless explicitly configured for approved
 synthetic development data. The [architecture](SIMULATION_ARCHITECTURE.md)
 documents its boundaries. No physical movement or real factory processing is part

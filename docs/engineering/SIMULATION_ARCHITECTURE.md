@@ -324,7 +324,7 @@ are script-free, contain only original illustration/copy, and never read records
 The console polls at500ms for active/pending tasks and3s when idle, suspends reads
 and replay when hidden, and pauses replay off-screen or for reduced motion.
 
-Optional `ROBOT_CONTEXT_IMPORT_ENABLED` defaults false. An owned AI Platform
+Optional `ROBOT_CONTEXT_IMPORT_ENABLED` defaults false. An owned Onesa AI
 `/api/v1/twins/assets/{id}/robotics/v1` download supplies a read-only file, never an
 AI-to-Robot login or service token. Robot accepts at most240KB of source JSON,
 16levels, strict contract/version and explicit three-tag mapping in expected P-101

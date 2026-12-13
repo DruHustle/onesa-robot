@@ -31,3 +31,16 @@ test("every page header starts with the one Onesa Robot lockup", async () => {
     assert.doesNotMatch(page, /class="wordmark"/, file);
   }
 });
+
+test("Robot links to Onesa AI under its existing address", async () => {
+  const registry = JSON.parse(
+    await readFile(new URL("../onesa-applications.json", import.meta.url), "utf8"),
+  );
+  const ai = registry.applications.find(({ id }) => id === "ai");
+  assert.equal(ai.label, "Onesa AI");
+  assert.equal(ai.href, "https://platform.onesa.eu");
+  for (const file of ["index.html", "privacy.html", "404.html"]) {
+    const html = await readFile(new URL("../public/" + file, import.meta.url), "utf8");
+    assert.ok(html.includes(`<a href="${ai.href}">${ai.label} ↗</a>`), file);
+  }
+});

@@ -1,5 +1,11 @@
 # Engineering changelog
 
+## 2026-12-13 — Onesa AI name — unreleased
+
+The footer, import guidance and new source descriptions use **Onesa AI**.
+The pinned four-entry registry keeps the existing destinations. Stored records,
+source references and the `robotics/v1` interface are unchanged.
+
 ## 2026-12-13 — Keyless Google Play publishing and first-upload mode — unreleased
 
 The internal store release workflow can publish to Google Play without a

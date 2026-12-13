@@ -235,7 +235,7 @@ The disposable frontend job bounds APT requests and removes the observed Azure
 mirror from the runner's existing failover list, retaining its existing signed
 Ubuntu archive, suite, components and keys. It never runs on the workstation,
 owner VM or an unrelated repository; conflicting sources fail closed. The helper
-and synthetic custody/source tests derive from reviewed AI Platform source
+and synthetic custody/source tests derive from reviewed Onesa AI source
 `2eacf0aff2bfbf8b3e8713a4cc3610c37c2207dd`, with the repository guard changed to
 Robot. All three engines remain mandatory; installer failure remains unqualified.
 

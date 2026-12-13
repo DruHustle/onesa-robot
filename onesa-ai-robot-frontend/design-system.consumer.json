@@ -11,8 +11,8 @@
   "applications": {
     "version": "1.0.1",
     "owner": "DruHustle/onesa-portal",
-    "source": "onesa-company-portal-frontend/src/config/onesa-applications.json",
-    "sha256": "0eeccc055f8d6df8662f0763453932e5d55dd5be9530a45a4cd863962f01e635",
+    "source": "docs/engineering/compatibility/1.0.1/onesa-applications.json",
+    "sha256": "7ab244f0071d302aa89707fc069052ed64ddd0bcce08c41748f65c7c2d22c13b",
     "local_artifacts": [
       "onesa-ai-robot-frontend/onesa-applications.json"
     ]
