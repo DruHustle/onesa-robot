@@ -66,7 +66,15 @@ def command(*args, cwd=None, data=None, env=None, quiet=True, timeout=180):
     result = subprocess.run([str(x) for x in args], cwd=cwd, input=data, env=env,
                             stdout=subprocess.PIPE if quiet else None,
                             stderr=subprocess.PIPE if quiet else None, timeout=timeout)
-    require(result.returncode == 0, f"{Path(str(args[0])).name} failed (exit {result.returncode})")
+    tool = Path(str(args[0])).name
+    if tool == "codesign":
+        if "--verify" in args:
+            tool += " signature verification"
+        elif "--entitlements" in args:
+            tool += " entitlement inspection"
+        elif any(str(arg).startswith("--extract-certificates=") for arg in args):
+            tool += " certificate extraction"
+    require(result.returncode == 0, f"{tool} failed (exit {result.returncode})")
     return result.stdout or b""
 
 
@@ -403,6 +411,11 @@ def validate_ios_info(info, config, record):
             and int(str(info.get("DTXcode", "0"))) >= 2600, "Expected an iPhoneOS build made with Xcode 26 or later")
 
 
+def extract_apple_certificates(app, prefix):
+    # codesign treats a separate optional prefix as another path to inspect.
+    return command("codesign", "-d", "--extract-certificates=" + str(prefix), app)
+
+
 def sign_ios(config, record, work):
     source_guard.verify(config, work, ROOT)
     team = os.environ["APPLE_TEAM_ID"]
@@ -495,7 +508,7 @@ p.save
             require(entitlements.get("application-identifier") == application_id
                     and entitlements.get("com.apple.developer.team-identifier") == team
                     and entitlements.get("get-task-allow") is False, "Exported distribution entitlements differ")
-            command("codesign", "-d", "--extract-certificates", str(private / "signer"), app)
+            extract_apple_certificates(app, private / "signer")
             require(sha256(private / "signer0") == expected, "Exported IPA signer differs from pinned certificate")
             binary = app / info["CFBundleExecutable"]
             command("xcrun", "lipo", binary, "-verify_arch", "arm64")
