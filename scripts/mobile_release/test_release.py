@@ -48,16 +48,52 @@ class ReleaseContractTests(unittest.TestCase):
 
     def test_source_must_be_canonical_main_and_still_current_before_upload(self):
         sha = "a" * 40
-        config = {"repository": "DruHustle/fixture"}
-        env = {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REF": "refs/heads/main",
-               "GITHUB_REPOSITORY": config["repository"], "GITHUB_SHA": sha}
-        with patch("release.command", side_effect=[sha.encode(), b"", (sha + "\trefs/heads/main").encode()]), patch("release.ci_gate.verify") as checks:
+        config = {"repository": "DruHustle/fixture", "requiredChecks": ["verify"]}
+        env = {
+            "GITHUB_EVENT_NAME": "workflow_dispatch",
+            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_REPOSITORY": config["repository"],
+            "GITHUB_SHA": sha,
+            "GITHUB_TOKEN": "synthetic-read-only-token",
+            "GITHUB_RUN_ID": "99",
+        }
+        check = {
+            "name": "verify",
+            "head_sha": sha,
+            "status": "completed",
+            "conclusion": "success",
+            "app": {"id": 15368, "slug": "github-actions"},
+            "details_url": "https://github.com/DruHustle/fixture/actions/runs/10/job/1",
+            "id": 1,
+        }
+        checks = {"total_count": 1, "check_runs": [check]}
+        main = {"ref": "refs/heads/main", "object": {"type": "commit", "sha": sha}}
+        with (
+            patch("release.command", side_effect=[sha.encode(), b""]),
+            patch("urllib.request.build_opener") as opener,
+        ):
+            response = opener.return_value.open.return_value.__enter__.return_value
+            response.read.side_effect = [json.dumps(checks).encode(), json.dumps(main).encode()]
             release.check_source(config, sha, env=env)
-        checks.assert_called_once_with(config, sha, env)
+            request = opener.return_value.open.call_args.args[0]
+            self.assertEqual(
+                request.full_url,
+                "https://api.github.com/repos/DruHustle/fixture/git/ref/heads/main",
+            )
+            self.assertEqual(request.get_header("Authorization"), "Bearer " + env["GITHUB_TOKEN"])
+            self.assertIs(opener.call_args.args[0], release.ci_gate.NoRedirect)
         with patch("release.command") as run, self.assertRaises(ValueError):
-            release.check_source(config, sha, env={**env, "GITHUB_REF": "refs/heads/topic"})
+            release.check_source(
+                config, sha, env={**env, "GITHUB_REF": "refs/heads/topic"}
+            )
         run.assert_not_called()
-        with patch("release.command", side_effect=[sha.encode(), b"", ("b" * 40 + "\trefs/heads/main").encode()]), self.assertRaises(ValueError):
+        with (
+            patch("release.command", side_effect=[sha.encode(), b""]),
+            patch("release.ci_gate.read_repository", side_effect=[checks, {
+                **main, "object": {"type": "commit", "sha": "b" * 40},
+            }]),
+            self.assertRaisesRegex(ValueError, "current main"),
+        ):
             release.check_source(config, sha, env=env)
 
     def profile(self):

@@ -40,6 +40,11 @@ or change the checked-in product version. Existing release, staged acceptance an
 hardware gates still apply before dispatch. Internal beta distribution does not
 establish public launch or physical-device acceptance.
 
+The source check reads the current `main` reference and check runs with the
+workflow's read-only GitHub token on public and private repositories. It leaves
+checkout credentials disabled and stops if the reference cannot be confirmed
+or has moved since dispatch.
+
 The `requiredChecks` list in `.github/mobile-release.json` names the product CI
 checks that must have completed successfully on that exact main SHA. The workflow
 reads GitHub check runs with a read-only token before preparation and again before
