@@ -50,6 +50,9 @@ def classify(product, changed, full=False):
             if product == "onesa-robot":
                 if name.startswith("docs/") and not name.startswith("docs/api/"):
                     result["documentation"] = True
+                elif name.startswith("onesa-ai-robot-frontend/mobile/"):
+                    # The protected mobile release requires both container checks on the PR.
+                    result = {key: True for key in FIELDS}
                 elif name.startswith("onesa-ai-robot-frontend/"):
                     for key in ("frontend", "browser", "containers"):
                         result[key] = True

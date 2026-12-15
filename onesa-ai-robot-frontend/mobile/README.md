@@ -112,11 +112,14 @@ served by Expo's `EXExpoAppSceneDelegate` and removes the template's window
 creation from `AppDelegate.swift`. If a future Expo template changes either part,
 prebuild fails rather than producing an app that crashes at launch.
 
-The source configuration uses the existing reviewed Robot icon at
-`../public/brand/icons/v1/onesa-robot-180.png`; its provenance and checksum remain
-in the web product's `sources.json`. Expo prepares platform sizes during prebuild.
-Final store artwork review is separate from source generation. Android device
-backup is disabled, camera/microphone/location/storage/overlay permissions remain
+Expo uses the opaque 1024 × 1024 RGB export of `assets/launcher.svg` as
+`assets/launcher.png` for iOS and legacy Android icons. For Android adaptive
+icons, omit the first background rectangle and center the remaining artwork
+at 78.125% scale on a transparent 1024 × 1024 canvas as
+`assets/launcher-foreground.png`. Keep the background color in `app.json`
+in sync with the SVG.
+
+Android device backup is disabled, camera/microphone/location/storage/overlay permissions remain
 blocked, and the app does not request Face ID permission.
 
 The repository's [internal release pipeline](../../docs/MOBILE-INTERNAL-RELEASE.md)
