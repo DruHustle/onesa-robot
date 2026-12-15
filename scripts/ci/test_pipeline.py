@@ -54,6 +54,14 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue(all(selection[key] for key in paths.FIELDS))
             self.assertEqual(selection["applications"], ["frontend", "backend"])
 
+    def test_robot_launcher_changes_require_both_containers_on_pull_requests(self):
+        selection = paths.classify(
+            "onesa-robot", ["onesa-ai-robot-frontend/mobile/assets/launcher.png"]
+        )
+        self.assertTrue(selection["backend"])
+        self.assertTrue(selection["containers"])
+        self.assertEqual(selection["applications"], ["frontend", "backend"])
+
     def test_native_clients_build_on_release_pushes_without_cancelling_release_runs(self):
         workflow = (ROOT / ".github/workflows/mobile-clients.yml").read_text()
         self.assertRegex(
