@@ -1,13 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
   <title>Onesa Robot</title>
   <rect width="128" height="128" fill="#10244D"/>
-  <g fill="#8CBBFF">
-  <path d="M60 49V42A7.5 7.5 0 1 1 68 42V49Z"/>
+  <defs><linearGradient id="inkrobot" gradientUnits="userSpaceOnUse" x1="45" y1="30" x2="79" y2="98">
+    <stop stop-color="#AFDCFF"/><stop offset="1" stop-color="#77AEFF"/>
+  </linearGradient></defs>
+  <g fill="url(#inkrobot)">
+  <g transform="translate(0 4)">  <path d="M60 49V42A7.5 7.5 0 1 1 68 42V49Z"/>
   <rect x="29" y="46" width="70" height="44" rx="19"/>
   <rect fill="#10244D" x="37" y="54" width="54" height="27" rx="12"/>
-  <g fill="#9BFAF1" transform="translate(49 61) skewX(-12)">
+  <g fill="#9BFAF1" transform="translate(49.4 61) skewX(-12)">
     <rect width="8" height="13" rx="4"/>
     <rect x="24" width="8" height="13" rx="4"/>
-  </g>
+  </g></g>
   </g>
 </svg>
