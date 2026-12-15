@@ -16,6 +16,10 @@
     "android": {
       "package": "onesa.robot",
       "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/launcher-foreground.png",
+        "backgroundColor": "#10244D"
+      },
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.CAMERA",
@@ -40,6 +44,6 @@
     "updates": {
       "enabled": false
     },
-    "icon": "../public/brand/icons/v1/onesa-robot-180.png"
+    "icon": "./assets/launcher.png"
   }
 }
