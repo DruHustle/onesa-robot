@@ -9,9 +9,10 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const fade = (ink, wide) => wide
+// `bar` is where the logo ends, in percent of the artwork, so the top stays dark behind it at every text size.
+const fade = (ink, wide, bar) => wide
   ? `linear-gradient(90deg, ${ink}00 55%, ${ink} 100%)`
-  : `linear-gradient(180deg, ${ink}F0 0%, ${ink}C4 18%, ${ink}00 38%, ${ink}00 46%, ${ink} 96%)`;
+  : `linear-gradient(180deg, ${ink}F0 0%, ${ink}C4 ${bar}%, ${ink}00 ${bar + 20}%, ${ink}00 ${Math.max(46, bar + 20)}%, ${ink} 96%)`;
 
 export function OpeningButton({ children, onPress, theme, kind = "primary", disabled = false, busy = false, testID }) {
   const primary = kind === "primary";
@@ -72,6 +73,7 @@ export default function Opening({ art, theme, lockup, title, lead, note, childre
   const column = wide ? width * 0.5 : width;
   const size = Math.round(Math.max(34, Math.min(column * 0.118, 60)));
   const artHeight = wide ? height : Math.min(width * 1.25, height * (fontScale > 1.4 ? 0.42 : 0.62));
+  const bar = Math.min(40, Math.max(18, Math.round(((insets.top + 56) / artHeight) * 100)));
   const scale = settle.interpolate({ inputRange: [0, 1], outputRange: [1.07, 1] });
   return (
     <View style={[styles.root, { backgroundColor: theme.ink }]}>
@@ -83,7 +85,7 @@ export default function Opening({ art, theme, lockup, title, lead, note, childre
         style={[styles.art, { width: wide ? width * 0.54 : width, height: artHeight }]}
       >
         <Animated.Image source={art} resizeMode="cover" style={[styles.fill, { transform: [{ scale }] }]} />
-        <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: fade(theme.ink, wide) }]} />
+        <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: fade(theme.ink, wide, bar) }]} />
       </View>
       <ScrollView
         style={wide && { marginLeft: width * 0.5 }}
