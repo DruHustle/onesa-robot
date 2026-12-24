@@ -11,6 +11,7 @@
     ],
     "ios": {
       "bundleIdentifier": "onesa.robot",
+      "config": { "usesNonExemptEncryption": false },
       "buildNumber": "1",
       "supportsTablet": true
     },
