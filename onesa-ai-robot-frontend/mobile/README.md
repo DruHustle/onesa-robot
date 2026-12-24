@@ -51,9 +51,9 @@ Neither decides what is allowed: every disabled state comes from the operator
 snapshot. `presentation.test.mjs` checks contrast in both appearances and the
 simulation wording.
 
-Android follows the system appearance. On iOS the dark colours need
-`"userInterfaceStyle": "automatic"` in `app.json`; without it Expo locks the iOS app
-to the light appearance.
+Both platforms follow the system appearance. On iOS that depends on
+`"userInterfaceStyle": "automatic"` in `app.json`; without it Expo locks the app to
+the light appearance.
 
 ## Foreground supervision and account-bound return
 
