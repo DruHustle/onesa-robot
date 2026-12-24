@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const fade = (ink, wide) => wide
   ? `linear-gradient(90deg, ${ink}00 55%, ${ink} 100%)`
-  : `linear-gradient(180deg, ${ink}F0 0%, ${ink}A6 16%, ${ink}00 36%, ${ink}00 46%, ${ink} 96%)`;
+  : `linear-gradient(180deg, ${ink}F0 0%, ${ink}C4 18%, ${ink}00 38%, ${ink}00 46%, ${ink} 96%)`;
 
 export function OpeningButton({ children, onPress, theme, kind = "primary", disabled = false, busy = false, testID }) {
   const primary = kind === "primary";
@@ -100,6 +100,13 @@ export default function Opening({ art, theme, lockup, title, lead, note, childre
       >
         <View style={styles.lockup}>{lockup}</View>
         <View style={[styles.copy, { marginTop: wide ? 24 : artHeight * 0.45 }]}>
+          {/* Keeps the words readable over the artwork when a notice or large text moves them up. */}
+          {!wide && (
+            <View pointerEvents="none" style={[styles.shade, { left: -width, right: -width, bottom: -height }]}>
+              <View style={[styles.shadeEdge, { experimental_backgroundImage: `linear-gradient(180deg, ${theme.ink}00 0%, ${theme.ink}A6 100%)` }]} />
+              <View style={{ flex: 1, backgroundColor: `${theme.ink}A6` }} />
+            </View>
+          )}
           <Text
             accessibilityRole="header"
             maxFontSizeMultiplier={1.35}
@@ -124,6 +131,8 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, justifyContent: "space-between" },
   lockup: { alignItems: "flex-start" },
   copy: { width: "100%", maxWidth: 560, alignSelf: "center" },
+  shade: { position: "absolute", top: -88 },
+  shadeEdge: { height: 96 },
   title: { fontWeight: "800" },
   lead: { marginTop: 12, fontSize: 18, lineHeight: 26 },
   actions: { marginTop: 24, gap: 10 },

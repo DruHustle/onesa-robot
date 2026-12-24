@@ -62,6 +62,6 @@ test('the opening keeps the sign-in label the Android device check looks for', a
   ]);
   const label = /grep -qi '([^']+)' "\$RUNNER_TEMP\/screen\.xml"/.exec(workflow)?.[1];
   assert.ok(label);
-  const opening = app.slice(app.indexOf('<Opening art='), app.indexOf('</Opening>'));
+  const opening = app.slice(app.indexOf('<Opening '), app.indexOf('</Opening>'));
   assert.ok(opening.toLowerCase().includes(label));
 });

@@ -24,6 +24,8 @@ function openPage(url) {
 
 export default function App() {
   const model = useRef(null);
+  // React Native does not measure text again when the system text size changes, so draw the screen anew.
+  const {fontScale} = useWindowDimensions();
   const [view, setView] = useState({account:null, items:[], selected:null, busy:false,
     stopping:false, available:false, error:'', message:''});
   useEffect(() => {
@@ -73,8 +75,8 @@ export default function App() {
       [{text:'Cancel',style:'cancel'}, {text:'Confirm simulation',onPress:()=>{void confirm?.();}}]);
   }
   return <SafeAreaProvider>{account
-    ? <Operator view={view} model={model} confirmCommand={confirmCommand} />
-    : <Opening art={require('./assets/opening.jpg')} theme={openingTheme} lockup={<BrandLockup onDark />}
+    ? <Operator key={fontScale} view={view} model={model} confirmCommand={confirmCommand} />
+    : <Opening key={fontScale} art={require('./assets/opening.jpg')} theme={openingTheme} lockup={<BrandLockup onDark />}
         title="Nothing moves without you."
         lead="Supervise the simulator, approve each check, and stop it at any moment."
         note="Under development. Software simulation only. No physical robot is connected."
