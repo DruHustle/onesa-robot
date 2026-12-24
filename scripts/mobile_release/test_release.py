@@ -200,6 +200,54 @@ class ReleaseContractTests(unittest.TestCase):
         with patch.dict(os.environ, env), self.assertRaises(ValueError):
             upload.verify_apple_destination(self.record, "synthetic", call=call)
 
+    def test_automatic_distribution_is_read_from_the_verified_internal_group(self):
+        env = {"APP_STORE_CONNECT_APP_ID": "123", "APP_STORE_CONNECT_INTERNAL_GROUP_ID": "group"}
+        for setting in (True, False, None):
+            def call(method, url, token, setting=setting):
+                if "/apps/" in url:
+                    return {"data": {"id": "123", "attributes": {"bundleId": self.record["appId"]}}}
+                return {"data": {"id": "group", "attributes": {"isInternalGroup": True, "hasAccessToAllBuilds": setting},
+                                 "relationships": {"app": {"data": {"id": "123"}}}}}
+            with self.subTest(setting=setting), patch.dict(os.environ, env):
+                self.assertIs(upload.verify_apple_destination(self.record, "synthetic", call=call), setting is True)
+
+    def test_testflight_assignment_is_written_at_most_once_and_refusals_need_proof(self):
+        env = {"APP_STORE_CONNECT_INTERNAL_GROUP_ID": "group"}
+        def provider(listed, code=404, build="b"):
+            calls = []
+            def call(method, url, token, body=None):
+                calls.append(method)
+                if method == "POST" and code:
+                    raise upload.ProviderRefused("POST", code)
+                return {"data": {"id": build, "relationships": {"betaGroups": {"data": listed}}}}
+            return call, calls
+        with patch.dict(os.environ, env):
+            call, calls = provider([])
+            self.assertEqual(upload.assign_apple_build("b", True, "synthetic", call=call), "internal-testflight-automatic")
+            self.assertEqual(calls, [])
+            call, calls = provider([], code=None)
+            self.assertEqual(upload.assign_apple_build("b", False, "synthetic", call=call), "internal-testflight-assigned")
+            self.assertEqual(calls, ["POST"])
+            call, calls = provider([{"type": "betaGroups", "id": "group"}])
+            self.assertEqual(upload.assign_apple_build("b", False, "synthetic", call=call), "internal-testflight-assigned")
+            self.assertEqual(calls, ["POST", "GET"])
+            for listed, build in (([], "b"), (None, "b"), ([{"type": "betaGroups", "id": "other"}], "b"),
+                                  ([{"type": "betaGroups", "id": "group"}], "other")):
+                call, calls = provider(listed, build=build)
+                with self.subTest(listed=listed, build=build), self.assertRaisesRegex(ValueError, "HTTP 404.*do not upload it again"):
+                    upload.assign_apple_build("b", False, "synthetic", call=call)
+                self.assertEqual(calls.count("POST"), 1)
+
+    def test_unknown_testflight_response_is_never_treated_as_a_refusal(self):
+        calls = []
+        def call(method, url, token, body=None):
+            calls.append(method)
+            raise ValueError("Provider response unknown")
+        with patch.dict(os.environ, {"APP_STORE_CONNECT_INTERNAL_GROUP_ID": "group"}), \
+             self.assertRaisesRegex(ValueError, "response unknown"):
+            upload.assign_apple_build("b", False, "synthetic", call=call)
+        self.assertEqual(calls, ["POST"])
+
     def test_apple_build_requires_both_marketing_and_build_version(self):
         result = {"data": [{"id": "b", "attributes": {"version": "17"}, "relationships": {"preReleaseVersion": {"data": {"id": "v"}}}}],
                   "included": [{"type": "preReleaseVersions", "id": "v", "attributes": {"version": "1.2.3", "platform": "IOS"}}]}
