@@ -1,5 +1,34 @@
 # Engineering changelog
 
+## 2026-12-24 — New first page, console and mobile design — unreleased
+
+Presentation only. Sign-in, sessions, roles, approvals, Stop, the watchdog and the
+API are unchanged, and nothing here enables physical movement.
+
+**Web**
+- The product page opens with full-width artwork, one headline and one action. It
+  now shows the inspection workspace and the report from the console, in light and
+  dark and with separate phone captures. See `BRANDING.md`.
+- The console's sign-in page has the artwork beside the form. Every signed-in view
+  has a clearer hierarchy, larger text, consistent buttons and cards, and shortcuts
+  to all sections, including reference models, humanoid and diagnostics.
+- Messages such as "Inspection running" appeared only at the top of the page, out of
+  sight while working further down. They now also appear briefly at the bottom.
+  Screen readers still hear them once.
+
+**Mobile**
+- The app has the opening view, a styled light and dark interface, a task journal
+  with readable states and times, and links to account security, privacy and account
+  deletion. Stop stays on screen at every scroll position.
+
+**Fixed**
+- The replay slider ended just before the last events, so "completed" was never
+  reached. The range now rounds up to the slider's step.
+- On phones, the report's Result column was cut off. Each reading is now one card.
+- `free_gate.py` looks for an exact "Under development" badge on the product page,
+  which the page no longer had. The badge is back in that form.
+- The Content Security Policy now allows the site's own fonts (`font-src 'self'`).
+
 ## 2026-12-12 — Managed sign-in accepts Auth0's userinfo audience — unreleased
 
 Robot refused every real managed sign-in. When Robot requests `openid` together

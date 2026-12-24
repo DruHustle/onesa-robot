@@ -83,3 +83,28 @@ simulator (`public/images/inspection-report-*.webp`, provenance in
 appearance changes. Headlines stay at 2–6 words without place or nationality
 framing. Longer honesty text stays verbatim behind "Learn more" disclosures.
 
+## Opening view and typeface — 2026-12-24
+
+Robot opens with one picture, one headline and one action on web and mobile. This
+replaces the Pump P-101 line drawing as the first view.
+
+- **Artwork:** `public/opening/robot-*.webp` and `mobile/assets/opening.jpg` are
+  original Onesa renders of a software robot reading a pump gauge. They are
+  illustrations, not photographs and not a physical Onesa product. The mobile file is
+  the same render, moved up and faded so the headline stays clear of the robot. Provenance is in
+  `public/opening/robot.provenance.json`. The page keeps "Under development" and
+  "Software simulation only. No physical robot is connected." in the first view.
+- **Shared component:** `public/opening.css` and `mobile/Opening.jsx` are the same
+  files every Onesa product ships. Don't edit them here. Robot's colours and layout
+  changes live in `public/theme.css` and `mobile/presentation.mjs`.
+- **Typeface:** the web uses Onest (SIL Open Font License 1.1), served from
+  `public/fonts/` through `--onesa-font-body`. The mobile app keeps the system font.
+  `font-src 'self'` is in the policy of both `server.mjs` and `vercel.json`, and
+  `tests/proxy.test.mjs` fails if the two policies differ.
+- **Colours:** ink `#07191d` with the mint accent `#5eead4` and dark text on it, in
+  both appearances. Inner screens keep the shared light and dark roles.
+- **Product screenshots:** `public/images/console-workspace-*.webp` and
+  `public/images/inspection-report-*.webp` come from the isolated local simulator
+  (threshold scenario, synthetic data). Recapture both when the console's appearance
+  changes and update their provenance files; `scripts/test_system_appearance.mjs`
+  checks the hashes.
