@@ -54,3 +54,14 @@ test('the app has no default buttons, keeps Stop outside the scroll area and sta
   for (const action of ['Sign in with Onesa', 'Create an Onesa account', 'Request administrator access', 'Recover account', 'Delete account', 'Privacy', 'Sign out'])
     assert.ok(app.includes(action), action);
 });
+
+test('the opening keeps the sign-in label the Android device check looks for', async () => {
+  const [app, workflow] = await Promise.all([
+    readFile(new URL('./App.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../../.github/workflows/mobile-clients.yml', import.meta.url), 'utf8'),
+  ]);
+  const label = /grep -qi '([^']+)' "\$RUNNER_TEMP\/screen\.xml"/.exec(workflow)?.[1];
+  assert.ok(label);
+  const opening = app.slice(app.indexOf('<Opening art='), app.indexOf('</Opening>'));
+  assert.ok(opening.toLowerCase().includes(label));
+});

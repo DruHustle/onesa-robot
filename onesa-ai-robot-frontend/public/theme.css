@@ -90,7 +90,7 @@ summary:hover { text-decoration: underline; text-underline-offset: .25em; }
 .opening { grid-template: 1fr / minmax(0, 1fr); padding-top: 5.5rem; }
 .opening .opening-primary { min-width: min(10rem, 100%); padding-inline: min(2rem, 8vw); }
 .opening-copy .badge { margin-bottom: 1.25rem; border-color: color-mix(in srgb, var(--opening-text) 55%, transparent); background: color-mix(in srgb, var(--opening-ink) 70%, transparent); color: var(--opening-text); font-size: .875rem; }
-.opening-copy h1 { max-width: none; font-size: clamp(2.5rem, min(1.2rem + 4.1vw, 9svh), 5rem); }
+.opening-copy h1 { max-width: none; font-size: var(--opening-size); }
 .opening-copy h1 span { display: block; color: var(--opening-accent); }
 @media (min-width: 48rem) { .opening-copy h1 { max-width: 9.5ch; } }
 @media (max-width: 47.99rem) {
@@ -113,6 +113,28 @@ summary:hover { text-decoration: underline; text-underline-offset: .25em; }
   .opening-art img { object-position: 50% 45%; }
   .opening-art::after { background: linear-gradient(color-mix(in srgb, var(--opening-ink) 92%, transparent), color-mix(in srgb, var(--opening-ink) 40%, transparent) 20%, transparent 36%), linear-gradient(transparent 34%, var(--opening-ink) 80%); }
 }
+
+/* Shades that follow the words. They are sized in the text's own units, so contrast holds on
+   small phones, tablets, short landscape windows and at 200% text, whatever the artwork shows. */
+.opening { --opening-size: clamp(2.5rem, min(1.2rem + 4.1vw, 9svh), 5rem); }
+.opening .opening-copy { position: relative; }
+.opening .opening-copy::before {
+  content: ""; position: absolute; z-index: -1; inset: -3.5rem 0 0; pointer-events: none;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--opening-ink) 68%, transparent) 3.5rem, color-mix(in srgb, var(--opening-ink) 88%, transparent) 9rem);
+}
+@media (min-width: 64rem), (min-width: 48rem) and (orientation: landscape) {
+  .opening .opening-copy::before {
+    inset: -9rem auto -6rem 0;
+    width: min(100%, max(calc(var(--opening-gutter) + var(--opening-size) * 10), calc(var(--opening-gutter) + 40rem)));
+    background: linear-gradient(90deg, color-mix(in srgb, var(--opening-ink) 64%, transparent) 74%, transparent);
+    -webkit-mask-image: linear-gradient(transparent, #000 9rem, #000 calc(100% - 6rem), transparent);
+    mask-image: linear-gradient(transparent, #000 9rem, #000 calc(100% - 6rem), transparent);
+  }
+}
+@media (max-height: 30rem) and (min-width: 30rem) {
+  .opening .opening-copy::before { inset: -1.5rem 0 -1rem; width: auto; background: color-mix(in srgb, var(--opening-ink) 70%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 1.5rem); mask-image: linear-gradient(transparent, #000 1.5rem); }
+}
+@media (forced-colors: active) { .opening .opening-copy::before { display: none; } }
 
 /* Public sections */
 .product-shell { overflow-wrap: anywhere; }

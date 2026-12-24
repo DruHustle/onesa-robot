@@ -9,6 +9,8 @@ API are unchanged, and nothing here enables physical movement.
 - The product page opens with full-width artwork, one headline and one action. It
   now shows the inspection workspace and the report from the console, in light and
   dark and with separate phone captures. See `BRANDING.md`.
+- The opening text keeps its contrast over the artwork on tablets, short landscape
+  windows and at 200% text, because the shade behind it is sized with the words.
 - The console's sign-in page has the artwork beside the form. Every signed-in view
   has a clearer hierarchy, larger text, consistent buttons and cards, and shortcuts
   to all sections, including reference models, humanoid and diagnostics.
