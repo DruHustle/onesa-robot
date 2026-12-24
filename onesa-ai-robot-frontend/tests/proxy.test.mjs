@@ -99,10 +99,15 @@ test('proxy preserves auth boundaries, strips unrelated secrets and rejects open
     assert.equal(image.status,200);assert.equal(image.headers.get('content-type'),'image/png');
     assert.deepEqual(Buffer.from(await image.arrayBuffer()),await readFile('dist/images/robot-workspace-example-'+mode+'.png'));
   }
-  for(const mode of ['light','dark'])for(const width of [731,1462]){
-    const image=await fetch('http://127.0.0.1:3439/images/inspection-report-'+mode+'-'+width+'.webp');
+  for(const shot of ['console-workspace','inspection-report'])for(const mode of ['light','dark'])for(const size of ['960','1920','phone']){
+    const image=await fetch('http://127.0.0.1:3439/images/'+shot+'-'+mode+'-'+size+'.webp');
     assert.equal(image.status,200);assert.equal(image.headers.get('content-type'),'image/webp');
-    assert.deepEqual(Buffer.from(await image.arrayBuffer()),await readFile('dist/images/inspection-report-'+mode+'-'+width+'.webp'));
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()),await readFile('dist/images/'+shot+'-'+mode+'-'+size+'.webp'));
+  }
+  for(const [file,type] of [['opening.css','text/css; charset=utf-8'],['fonts/onest-latin.woff2','font/woff2'],['fonts/onest-latin-ext.woff2','font/woff2'],['fonts/onest-OFL.txt','text/plain; charset=utf-8'],['opening/robot-1440.webp','image/webp'],['opening/robot-2200.webp','image/webp'],['opening/robot-portrait.webp','image/webp']]){
+    const asset=await fetch('http://127.0.0.1:3439/'+file);
+    assert.equal(asset.status,200,file);assert.equal(asset.headers.get('content-type'),type);
+    assert.deepEqual(Buffer.from(await asset.arrayBuffer()),await readFile('dist/'+file));
   }
   assert.equal((await fetch('http://127.0.0.1:3439/images/robot-workspace-example-private.png')).status,404);
   const catalog=JSON.parse(await readFile('dist/models/nvidia/manifest.json','utf8'));
@@ -117,6 +122,11 @@ test('proxy preserves auth boundaries, strips unrelated secrets and rejects open
   for(const path of ['/vendor/three/GLTFLoader.js','/vendor/three/SkeletonUtils.js','/nvidia-library.js','/nvidia-catalog.js'])assert.equal((await fetch('http://127.0.0.1:3439'+path)).status,200);
   for(const path of ['/models/nvidia/private.glb','/models/nvidia/../../.env','/vendor/three/../../.env','/models%2fnvidia/private.glb'])assert.equal((await fetch('http://127.0.0.1:3439'+path)).status,404);
   for(const path of ['/images/robot-concept-999.webp','/images/../.env','/images%2frobot-concept-640.webp','/images/robot-concept-640.webp/..%2f..%2f.env'])assert.equal((await fetch('http://127.0.0.1:3439'+path)).status,404);
-  assert.equal((await fetch('http://127.0.0.1:3439/')).headers.get('content-security-policy').includes("frame-ancestors 'none'"),true);
+  const policy=(await fetch('http://127.0.0.1:3439/')).headers.get('content-security-policy');
+  assert.equal(policy.includes("frame-ancestors 'none'"),true);
+  assert.equal(policy.includes("font-src 'self'"),true);
+  // The hosted copy of the policy must stay in step with this server.
+  const hosted=JSON.parse(await readFile('vercel.json','utf8')).headers.flatMap(rule=>rule.headers).filter(header=>header.key.toLowerCase()==='content-security-policy');
+  assert.deepEqual(hosted.map(header=>header.value),[policy]);
  } finally {child.kill('SIGTERM');await new Promise(resolve=>child.once('exit',resolve));await new Promise(resolve=>upstream.close(resolve));}
 });

@@ -20,6 +20,14 @@ APPLE = "https://api.appstoreconnect.apple.com"
 GOOGLE = "https://androidpublisher.googleapis.com"
 
 
+class ProviderRefused(ValueError):
+    """The provider answered with an HTTP error, so the outcome of that request is known."""
+
+    def __init__(self, method, code):
+        super().__init__(f"Provider {method} failed (HTTP {code}); inspect the provider console before retrying")
+        self.code = code
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -43,7 +51,7 @@ def request(method, url, token=None, body=None, content_type="application/json")
             return json.loads(payload) if payload else {}
     except urllib.error.HTTPError as error:
         # Do not echo provider response: it can include account or credential data.
-        raise ValueError(f"Provider {method} failed (HTTP {error.code}); inspect the provider console before retrying") from None
+        raise ProviderRefused(method, error.code) from None
     except (urllib.error.URLError, TimeoutError):
         raise ValueError("Provider response unknown; inspect the provider console before retrying this build") from None
 
@@ -180,6 +188,30 @@ def verify_apple_destination(record, token, *, call=request):
     require(group.get("id") == group_id and group.get("attributes", {}).get("isInternalGroup") is True
             and group.get("relationships", {}).get("app", {}).get("data", {}).get("id") == app_id,
             "TestFlight destination must be an existing internal group for this app")
+    # Apple's "automatic distribution" setting: such a group already receives every processed build.
+    return group["attributes"].get("hasAccessToAllBuilds") is True
+
+
+def assign_apple_build(build_id, automatic, token, *, call=request):
+    """Give the processed build to the internal group and report how it got there.
+
+    A group with automatic distribution needs no assignment, and Apple refuses one. Any other
+    refusal is accepted only when Apple itself lists the group on this exact build. The write
+    is sent at most once.
+    """
+    if automatic:
+        return "internal-testflight-automatic"
+    group_id = os.environ["APP_STORE_CONNECT_INTERNAL_GROUP_ID"]
+    try:
+        call("POST", APPLE + "/v1/betaGroups/" + group_id + "/relationships/builds",
+             token, {"data": [{"type": "builds", "id": build_id}]})
+    except ProviderRefused as refusal:
+        build = call("GET", APPLE + "/v1/builds/" + build_id + "?include=betaGroups", token).get("data", {})
+        groups = build.get("relationships", {}).get("betaGroups", {}).get("data") or []
+        require(build.get("id") == build_id and any(item.get("id") == group_id for item in groups),
+                f"The build is processed in App Store Connect, but Apple refused to add it to the internal group "
+                f"(HTTP {refusal.code}). Add this build to the group in TestFlight; do not upload it again")
+    return "internal-testflight-assigned"
 
 
 def matching_apple_build(result, record):
@@ -246,10 +278,8 @@ def upload_apple(record, artifact, private):
             require(state not in {"FAILED", "INVALID"}, "Apple rejected processing; inspect App Store Connect")
             if state == "VALID":
                 require(build["attributes"].get("expired") is False, "Apple build is expired")
-                verify_apple_destination(record, token)
-                request("POST", APPLE + "/v1/betaGroups/" + os.environ["APP_STORE_CONNECT_INTERNAL_GROUP_ID"] + "/relationships/builds",
-                        token, {"data": [{"type": "builds", "id": build["id"]}]})
-                return {"distribution": "internal-testflight-assigned", "buildId": build["id"],
+                automatic = verify_apple_destination(record, token)
+                return {"distribution": assign_apple_build(build["id"], automatic, token), "buildId": build["id"],
                         "appStoreConnectAppId": os.environ["APP_STORE_CONNECT_APP_ID"],
                         "internalGroupId": os.environ["APP_STORE_CONNECT_INTERNAL_GROUP_ID"]}
         time.sleep(30)

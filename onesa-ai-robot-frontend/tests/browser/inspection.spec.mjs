@@ -66,6 +66,38 @@ for (const [scenario, result, finding] of [
     expect(mutations).toEqual([]);
     await expect(page.locator("#mission-outcome")).toHaveText(result);
   });
+test("a phone shows every result, the last replay event and the current message", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signIn(page);
+  await plan(page, "threshold");
+  // The page is scrolled to the approval form, away from the message at the top.
+  await expect(page.locator("#notice-toast")).toHaveText(/Inspection running/);
+  await expect(page.locator("#notice-toast")).toHaveAttribute("aria-hidden", "true");
+  await expect(page.locator("#mission-outcome")).toHaveText(
+    "Completed · findings to review",
+    { timeout: 15000 },
+  );
+  const result = page.locator("#mission-readings .reading-finding");
+  await result.scrollIntoViewIfNeeded();
+  const box = await result.boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  // Explicit roles keep the table readable to assistive technology in this layout.
+  await expect(page.getByRole("cell", { name: "Outside reference range" })).toBeVisible();
+  // The slider's end must include the recorded completion.
+  const reached = await page.locator("#replay-time").evaluate((slider) => {
+    slider.value = slider.max;
+    return Number(slider.value);
+  });
+  const last = await page
+    .locator("#replay-events li")
+    .last()
+    .evaluate((item) => parseFloat(item.textContent));
+  expect(reached).toBeGreaterThanOrEqual(last);
+});
 for (const [width, mode] of [
   [1440, "light"],
   [390, "dark"],

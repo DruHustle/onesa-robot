@@ -7,12 +7,27 @@ const foundation=await readFile(new URL('onesa-ai-robot-frontend/public/onesa-fo
 const manifest=JSON.parse(await readFile(new URL('docs/engineering/design-system.consumer.json',root),'utf8'));
 test('the Robot consumes the exact pinned shared foundation',()=>{assert.equal(createHash('sha256').update(foundation).digest('hex'),manifest.sha256);assert.equal(manifest.version,'1.0.0');assert.match(foundation,/@media \(prefers-color-scheme: dark\)/);assert.match(foundation,/color-scheme: light/);});
 test('public and operator appearance have no clock or persisted theme dependency',async()=>{for(const file of ['index.html','console.html','theme.css','app.js']){const source=await readFile(new URL('onesa-ai-robot-frontend/public/'+file,root),'utf8');assert.doesNotMatch(source,/automatic-day-night|data-theme|OnesaDayNight|getHours\(|localStorage\.|sessionStorage\./);if(file.endsWith('.html')){assert.match(source,/data-onesa-product="robot"/);assert.match(source,/onesa-foundation\.css/);}}});
-test('public product page cannot start private telemetry or session requests',async()=>{const source=await readFile(new URL('onesa-ai-robot-frontend/public/index.html',root),'utf8');assert.doesNotMatch(source,/<script|api\/v1|id="operator"|id="position"|id="history"/);assert.match(source,/<img[^>]*src="\/images\/pump-inspection\.svg"[^>]*alt="Original illustration of /);});
+test('public product page cannot start private telemetry or session requests',async()=>{const source=await readFile(new URL('onesa-ai-robot-frontend/public/index.html',root),'utf8');assert.doesNotMatch(source,/<script|api\/v1|id="operator"|id="position"|id="history"/);assert.match(source,/<img[^>]*src="\/opening\/robot-1440\.webp"[^>]*alt="Original illustration of a simulated Onesa inspection robot /);assert.match(source,/<p class="badge">Under development<\/p>/);assert.match(source,/<small>Software simulation only\. No physical robot is connected\.<\/small>/);});
 test('the public feature sample and account actions do not rely on the console', async () => {
   const source = await readFile(new URL('onesa-ai-robot-frontend/public/index.html', root), 'utf8');
   assert.match(source, /<summary>View a synthetic inspection result<\/summary>/);
   assert.match(source, /href="\/console">Sign in to the simulator<\/a>/);
   assert.match(source, /href="https:\/\/account\.onesa\.eu\/register\?product=robot&amp;platform=web&amp;audience=user">Create an Onesa account<\/a>/);
+});
+
+test('product screenshots and opening art match their recorded provenance and say what they are', async () => {
+  const base = new URL('onesa-ai-robot-frontend/public/', root);
+  const page = await readFile(new URL('index.html', base), 'utf8');
+  for (const [folder, record] of [['images', 'inspection-report'], ['images', 'console-workspace'], ['opening', 'robot']]) {
+    const provenance = JSON.parse(await readFile(new URL(`${folder}/${record}.provenance.json`, base), 'utf8'));
+    assert.equal(provenance.operator_data, false);
+    assert.equal(provenance.third_party_media, false);
+    for (const [name, sha256] of Object.entries(provenance.files)) {
+      assert.equal(createHash('sha256').update(await readFile(new URL(`${folder}/${name}`, base))).digest('hex'), sha256, name);
+      assert.ok(page.includes(`/${folder}/${name}`), `${name} is used on the product page`);
+    }
+  }
+  assert.equal((page.match(/<figcaption>[^<]*with synthetic demonstration data\.<\/figcaption>/g) || []).length, 2);
 });
 
 test('independent frontend build manifest matches the engineering consumer record',async()=>{const local=JSON.parse(await readFile(new URL('onesa-ai-robot-frontend/design-system.consumer.json',root),'utf8'));assert.deepEqual(local,manifest);const registry=await readFile(new URL('onesa-ai-robot-frontend/onesa-applications.json',root));assert.equal(createHash('sha256').update(registry).digest('hex'),manifest.applications.sha256);const applications=JSON.parse(registry);assert.equal(applications.version,manifest.applications.version);assert.equal(applications.version,'1.0.1');assert.equal(applications.applications.find(product=>product.id==='robot').label,'Onesa Robot');});

@@ -2,14 +2,16 @@
   "schema_version": 1,
   "asset": "inspection-report-*.webp",
   "files": {
-    "inspection-report-light-731.webp": "de6c1576fcdc6249657ca5eb9a3b7cdf0d48eb05373fbb89a170918162787983",
-    "inspection-report-light-1462.webp": "42d56da16efa88b4a174c00dc52aa0892f7c8af84d0f252468c80dee3993e4df",
-    "inspection-report-dark-731.webp": "154a55d60aadc239392abfdd6e3cc066ce921cfde806095a888879b852d14643",
-    "inspection-report-dark-1462.webp": "f2ceb07c7a1ebf4a76b2d754b30fba132b4e8b48fab32e63d41e95f51db053e9"
+    "inspection-report-dark-1920.webp": "dfec9ba6899a9710f12761dd91653a60e53e9a4a345a96aa5792799223706a4f",
+    "inspection-report-dark-960.webp": "51451b31eebbd27ac30a008dabd9e1b129c2eb5b48be73b2111e81535be721c6",
+    "inspection-report-dark-phone.webp": "2c1b47b96b1cf95ee4cffe0603793a1a20dda801bca4815e1ff48c9ad459b34c",
+    "inspection-report-light-1920.webp": "41389ae29ba17ae03fdca5bd93183d7aff8a5ec420eb3202dbfdfc6c31e8c48a",
+    "inspection-report-light-960.webp": "e333d65aa2bc7c113ecfb1b15e981780a337b850694e1088817a43d00697a5dd",
+    "inspection-report-light-phone.webp": "afaf6368020448190b9bf917b2a12aee45f56380064f9195aabd5fd3c0693fa7"
   },
-  "authorship": "Screenshot of the Onesa Robot operator console report, captured from the isolated local synthetic simulator (threshold scenario) on 2026-12-11",
+  "authorship": "Screenshot of the Onesa Robot operator console report, captured from the isolated local synthetic simulator (threshold scenario) on 2026-12-24",
   "third_party_media": false,
-  "hardware_depicted": "None; software simulation report only",
+  "hardware_depicted": "None; software simulation only",
   "operator_data": false,
   "data": "Synthetic demonstration readings from the deterministic threshold scenario; no customer, operator or production records"
 }

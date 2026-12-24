@@ -38,6 +38,23 @@ Native availability and production identity/provider acceptance remain separate
 release gates.
 No hardware, ROS actuation or store submission is authorized by this UI.
 
+## Screens
+
+Signed out, the app shows the shared Onesa opening view (`Opening.jsx`, unchanged
+copy) with sign-in, account creation, administrator access, account recovery,
+account deletion and privacy. Signed in, one scrolling screen shows the simulator
+state, the selected task, the task journal and the account. **STOP simulator now**
+sits outside the scroll area, so it is reachable from every position.
+
+`ui.jsx` holds the shared controls and `presentation.mjs` the colours and labels.
+Neither decides what is allowed: every disabled state comes from the operator
+snapshot. `presentation.test.mjs` checks contrast in both appearances and the
+simulation wording.
+
+Both platforms follow the system appearance. On iOS that depends on
+`"userInterfaceStyle": "automatic"` in `app.json`; without it Expo locks the app to
+the light appearance.
+
 ## Foreground supervision and account-bound return
 
 While active, the client reads the current account, status, owned task history and

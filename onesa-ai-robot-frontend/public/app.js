@@ -12,6 +12,7 @@ window.addEventListener('onesa:stop-verified',()=>{
  client.supervisionPaused=false;
  void refresh();
 });
+const environments=new Map([['local','Development'],['staging','Staging'],['production','Production']]);
 let fastPoll=false,lastIdlePoll=0;
 const localSimulator = ['127.0.0.1','localhost','[::1]'].includes(window.location?.hostname);
 const returnedFromRegistration = Boolean(window.location?.search)
@@ -30,14 +31,26 @@ function setObservationReady(ready){
 }
 let administrator=false,permissionRevision=null,permissionRead=null,lastPermissionRead=0;
 function operatorNextStep(status,proposal){if(!status||typeof status.stopped!=='boolean'||!(status.active_task===null||typeof status.active_task==='string'))return 'Waiting for a current simulator observation. Stop remains available.';if(!canOperate)return status.stopped?'Stopped. Your account can view Robot; an operator resets the simulation.':'Read-only access. Ask an administrator for operator access to run inspections.';if(status.stopped)return identitySession?identityConfirmationExpires>Date.now()/1000?'Stopped. Review and confirm the reset; no previous task resumes.':'Stopped. Confirm your identity and review the reset; no previous task resumes.':'Stopped. Confirm your password to reset; no previous task resumes.';if(status.active_task)return 'Simulation running. Monitor the result or use Stop simulation.';if(proposal)return 'Review the proposed target and duration, then confirm within 15 seconds or cancel.';return 'Ready. Set a target and duration, then create a proposal.';}
-const notice = text => { byId('notice').textContent = text; };
+// The message stays in its place at the top of the page. When that place is scrolled
+// away, sighted operators also see it briefly at the bottom; the live region above
+// already announces it, so the copy is hidden from assistive technology.
+let toastTimer;
+function showToast(text){
+ const toast=byId('notice-toast'),place=byId('notice').getBoundingClientRect?.();
+ if(toastTimer)clearTimeout(toastTimer);
+ toastTimer=undefined;
+ toast.hidden=!text||!csrf||!place||place.bottom>0;
+ toast.textContent=toast.hidden?'':text;
+ if(!toast.hidden)toastTimer=setTimeout(()=>{toast.hidden=true;},10000);
+}
+const notice = text => { byId('notice').textContent = text; showToast(text); };
 const inspector=createInspection(client,{run,notice});
 
 function sessionPresentation(authenticated){
  document.body?.setAttribute('data-session',authenticated?'authenticated':'signed-out');
  const heading=byId('console-title'),description=byId('console-description');
- if(heading)heading.textContent=authenticated?'Industrial inspection':'Operator Console';
- if(description)description.textContent=authenticated?'Plan, supervise and review a synthetic pump inspection. No physical device is connected.':identityEnabled?'Sign in with your Onesa account to plan, run and review simulated inspections.':'Use your approved operator account to access development simulation.';
+ if(heading)heading.textContent=authenticated?'Operator console':'Sign in to Robot';
+ if(description)description.textContent=authenticated?'Plan, supervise and review a synthetic pump inspection. No physical device is connected.':identityEnabled?'Sign in with your Onesa account to plan, run and review simulated inspections.':'Use your approved operator account to open the development simulation.';
 }
 const sessionEndedMessage='Your Robot session ended for security. Sign in again to continue.';
 function sessionEnded(error){const ended=identityEnabled&&Boolean(csrf);signedOut();return ended?sessionEndedMessage:error?.message;}
@@ -241,9 +254,9 @@ async function refresh(force=true) {
     byId('active').textContent=status.active_task || 'None';
     byId('sampled-at').textContent=Number.isFinite(status.sampled_at)?new Date(status.sampled_at*1000).toLocaleString(undefined,{timeZoneName:'short'}):'Unavailable · simulator API update required';
     byId('edge-state').textContent=status.capabilities.edge_telemetry==='simulation_connected'?'Synthetic edge telemetry received':'Disconnected · no fresh synthetic edge telemetry';
-    byId('environment').textContent=status.deployment_environment==='local'?'DEVELOPMENT':['staging','production'].includes(status.deployment_environment)?status.deployment_environment.toUpperCase():'ENVIRONMENT UNAVAILABLE';
+    byId('environment').textContent=environments.get(status.deployment_environment)||'Environment unavailable';
     byId('environment').hidden=false;
-    byId('history').replaceChildren(...tasks.map(task=>{const li=document.createElement('li');li.textContent=`${task.state} · ${task.id} · ${task.reason} · ${new Date(task.created*1000).toLocaleString()} · ${Number(task.position).toFixed(4)} rad`;if(task.state==='running'){const button=document.createElement('button');button.textContent='Cancel running task';button.addEventListener('click',()=>run(()=>client.cancel(task.id),'Task cancelled; simulation stopped.'));li.append(button);}return li;}));
+    byId('history').replaceChildren(...tasks.map(task=>{const li=document.createElement('li');li.textContent=`${task.state} · ${task.id} · ${task.reason.replaceAll('_',' ')} · ${new Date(task.created*1000).toLocaleString()} · ${Number(task.position).toFixed(4)} rad`;if(task.state==='running'){const button=document.createElement('button');button.textContent='Cancel running task';button.addEventListener('click',()=>run(()=>client.cancel(task.id),'Task cancelled; simulation stopped.'));li.append(button);}return li;}));
     if(!tasks.length){const li=document.createElement('li');li.textContent='No simulation tasks yet. Reset the stop state to create a proposal.';byId('history').append(li);}
     simulatorStopped=status.stopped;
     setObservationReady(true);

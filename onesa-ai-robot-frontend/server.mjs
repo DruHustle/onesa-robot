@@ -24,7 +24,7 @@ if (!['http:', 'https:'].includes(upstream.protocol) || upstream.username || ups
 if (upstream.protocol === 'http:' && !['127.0.0.1', 'localhost', 'backend'].includes(upstream.hostname)) throw new Error('Remote gateway requires TLS');
 const routes = /^\/api\/v1\/(edge\/audit|health|ready|auth\/(login|logout|me|identity\/(config|start|callback|mobile\/exchange))|admin\/physical-operation(?:\/(allow|block))?|missions(?:\/(?:catalog|context|[a-f0-9-]{36}(?:\/(?:approve|export))?))?|humanoid\/(?:model(?:\.urdf)?|state|heartbeat|proposals(?:\/[a-f0-9-]{36}\/approve)?)|status|tasks(?:\/[a-f0-9-]{36}\/(approve|cancel))?|heartbeat|stop|reset)$/;
 const security = {
-  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'X-Frame-Options': 'DENY'
 };
@@ -69,11 +69,12 @@ export async function handler(req, res) {
       return;
     }
     if (!['GET','HEAD'].includes(req.method)) {res.writeHead(405).end();return;}
-    const files = new Map([['/','index.html'],['/index.html','index.html'],['/console','console.html'],['/console/','console.html'],['/console.html','console.html'],['/privacy','privacy.html'],['/privacy/','privacy.html'],['/privacy.html','privacy.html'],['/onesa-foundation.css','onesa-foundation.css'],['/theme.css','theme.css'],['/app.js','app.js'],['/inspection.js','inspection.js'],['/humanoid.js','humanoid.js'],['/images/pump-inspection.svg','images/pump-inspection.svg'],['/client.js','client.js'],['/brand/onesa-orbit.png','brand/onesa-orbit.png'],['/robots.txt','robots.txt']]);
+    const files = new Map([['/','index.html'],['/index.html','index.html'],['/console','console.html'],['/console/','console.html'],['/console.html','console.html'],['/privacy','privacy.html'],['/privacy/','privacy.html'],['/privacy.html','privacy.html'],['/onesa-foundation.css','onesa-foundation.css'],['/opening.css','opening.css'],['/theme.css','theme.css'],['/app.js','app.js'],['/inspection.js','inspection.js'],['/humanoid.js','humanoid.js'],['/images/pump-inspection.svg','images/pump-inspection.svg'],['/client.js','client.js'],['/brand/onesa-orbit.png','brand/onesa-orbit.png'],['/robots.txt','robots.txt']]);
     files.set('/favicon.ico','favicon.ico');
+    for(const file of ['fonts/onest-latin.woff2','fonts/onest-latin-ext.woff2','fonts/onest-OFL.txt','opening/robot-1440.webp','opening/robot-2200.webp','opening/robot-portrait.webp'])files.set('/'+file,file);
     for(const width of [640,1280])files.set('/images/robot-concept-'+width+'.webp','images/robot-concept-'+width+'.webp');
     for(const mode of ['light','dark'])files.set('/images/robot-workspace-example-'+mode+'.png','images/robot-workspace-example-'+mode+'.png');
-    for(const mode of ['light','dark'])for(const width of [731,1462])files.set('/images/inspection-report-'+mode+'-'+width+'.webp','images/inspection-report-'+mode+'-'+width+'.webp');
+    for(const shot of ['console-workspace','inspection-report'])for(const mode of ['light','dark'])for(const size of ['960','1920','phone'])files.set('/images/'+shot+'-'+mode+'-'+size+'.webp','images/'+shot+'-'+mode+'-'+size+'.webp');
     for(const file of ['onesa-robot.svg','onesa-robot.ico','onesa-robot-16.png','onesa-robot-32.png','onesa-robot-64.png','onesa-robot-180.png'])files.set('/brand/icons/v1/'+file,'brand/icons/v1/'+file);
     const file = files.get(url.pathname) || (await staticReferenceFiles()).get(url.pathname);
     if (!file) {
@@ -84,7 +85,7 @@ export async function handler(req, res) {
       return;
     }
     const body=await readFile(resolve(root,file));
-    const type={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.txt':'text/plain; charset=utf-8','.svg':'image/svg+xml','.ico':'image/vnd.microsoft.icon','.glb':'model/gltf-binary','.json':'application/json'}[extname(file)];
+    const type={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8','.svg':'image/svg+xml','.ico':'image/vnd.microsoft.icon','.glb':'model/gltf-binary','.json':'application/json'}[extname(file)];
     res.setHeader('Content-Type',type);res.setHeader('Cache-Control',file.endsWith('.glb')?'public, max-age=31536000, immutable':'no-cache');
     res.writeHead(200).end(req.method==='HEAD'?undefined:body);
   } catch (error) {

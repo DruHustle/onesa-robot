@@ -3,6 +3,7 @@
     "name": "Onesa Robot",
     "slug": "onesa-robot",
     "version": "0.1.0",
+    "userInterfaceStyle": "automatic",
     "scheme": "onesarobot",
     "platforms": [
       "ios",

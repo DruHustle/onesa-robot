@@ -13,8 +13,10 @@ function measure() {
   const product = box(".onesa-lockup-product");
   const ws = size(".onesa-lockup-word");
   const ps = size(".onesa-lockup-product");
-  // Same font family, so each baseline is its bottom minus the descent.
-  const descent = 0.212;
+  // Same font family, so each baseline is its bottom minus the font's own descent.
+  const context = document.createElement("canvas").getContext("2d");
+  context.font = `800 100px ${getComputedStyle(document.querySelector(".onesa-lockup-word")).fontFamily}`;
+  const descent = context.measureText("onesa").fontBoundingBoxDescent / 100;
   return {
     root: parseFloat(getComputedStyle(document.documentElement).fontSize),
     ratio: ps / ws,
