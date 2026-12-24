@@ -153,10 +153,13 @@ class ReleaseContractTests(unittest.TestCase):
     def test_ios_info_rejects_simulator_wrong_version_and_old_sdk(self):
         info = {"CFBundleIdentifier": self.record["appId"], "CFBundleVersion": "17",
                 "CFBundleShortVersionString": "1.2.3", "CFBundleSupportedPlatforms": ["iPhoneOS"],
-                "DTPlatformName": "iphoneos", "DTXcode": "2600"}
+                "DTPlatformName": "iphoneos", "DTXcode": "2600",
+                "ITSAppUsesNonExemptEncryption": False}
         release.validate_ios_info(info, self.config, self.record)
         for key, value in [("CFBundleVersion", "18"), ("CFBundleIdentifier", "eu.onesa.other"),
-                           ("CFBundleSupportedPlatforms", ["iPhoneSimulator"]), ("DTXcode", "1600")]:
+                           ("CFBundleSupportedPlatforms", ["iPhoneSimulator"]), ("DTXcode", "1600"),
+                           ("ITSAppUsesNonExemptEncryption", True), ("ITSAppUsesNonExemptEncryption", "false"),
+                           ("ITSAppUsesNonExemptEncryption", None)]:
             with self.assertRaises(ValueError):
                 release.validate_ios_info({**info, key: value}, self.config, self.record)
 

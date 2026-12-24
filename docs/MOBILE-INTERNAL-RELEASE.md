@@ -193,6 +193,11 @@ group. It creates no groups/testers/invitations and makes no public App Review
 submission. Apple export-compliance/account-policy requirements may still block
 processing or assignment and must be resolved in the owner's account.
 
+The app declares `usesNonExemptEncryption: false`: it uses only the encryption built into
+iOS (HTTPS, Keychain, and the system hash and random functions for sign-in). The helper
+checks the exported app for that answer before uploading, because Apple refuses a build
+without it to every tester group. Review it again when a dependency adds its own encryption.
+
 A duplicate version or uncertain upload is not an instruction to choose another
 counter and retry blindly. Inspect the recorded artifact digest and exact build in
 the provider console first. `upload-started-outcome-unknown` is a failure state, not

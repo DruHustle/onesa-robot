@@ -409,6 +409,9 @@ def validate_ios_info(info, config, record):
             and info.get("CFBundleShortVersionString") == record["version"], "Packaged iOS identity/version differs")
     require(info.get("CFBundleSupportedPlatforms") == ["iPhoneOS"] and info.get("DTPlatformName") == "iphoneos"
             and int(str(info.get("DTXcode", "0"))) >= 2600, "Expected an iPhoneOS build made with Xcode 26 or later")
+    # Without this answer Apple processes the build but refuses it to every tester group.
+    require(info.get("ITSAppUsesNonExemptEncryption") is False,
+            "Exported encryption declaration is missing or differs from the reviewed platform-cryptography assessment")
 
 
 def extract_apple_certificates(app, prefix):
