@@ -24,6 +24,13 @@ const label = (text) => {
   const value = title(text);
   return value.charAt(0).toUpperCase() + value.slice(1);
 };
+const readingColumns = ["Metric", "Observation", "Telemetry", "Reference range", "Result"];
+// The readings table changes display on narrow screens, so its roles stay explicit.
+const tableNode = (tag, role, text = "") => {
+  const value = node(tag, text);
+  value.setAttribute("role", role);
+  return value;
+};
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 // Plain-language causes for the backend's recorded interruption reasons. The
 // recorded event remains authoritative; unknown reasons keep the generic text.
@@ -243,7 +250,7 @@ export function createInspection(client, { run, notice }) {
     $("mission-empty").hidden = true;
     $("mission-detail").hidden = false;
     $("mission-reference").textContent =
-      `RUN ${detail.id.slice(0, 8)} · PLAN ${p.version} · SCENARIO ${p.scenario_version}`;
+      `Run ${detail.id.slice(0, 8)} · Plan ${p.version} · Scenario ${p.scenario_version}`;
     $("mission-title").textContent = p.title;
     const cause = interruption(record);
     $("mission-outcome").textContent = outcome[record.outcome];
@@ -312,7 +319,7 @@ export function createInspection(client, { run, notice }) {
         : "Partial evidence only; this is not a completed inspection.");
     $("mission-readings").replaceChildren(
       ...p.asset.measures.map((m) => {
-        const row = document.createElement("tr"),
+        const row = tableNode("tr", "row"),
           a = record.observations.find((o) => o.metric === m.metric),
           b = record.telemetry.find((o) => o.metric === m.metric),
           flagged = record.findings.filter((f) => f.metric === m.metric),
@@ -329,8 +336,8 @@ export function createInspection(client, { run, notice }) {
           b?.value == null ? "Unavailable" : `${b.value.toFixed(3)} ${b.unit}`,
           `${m.minimum}–${m.maximum} ${m.unit}`,
         ])
-          row.append(node("td", value));
-        const cell = node("td", "");
+          row.append(tableNode("td", "cell", value));
+        const cell = tableNode("td", "cell");
         cell.append(
           node(
             "span",
@@ -341,6 +348,8 @@ export function createInspection(client, { run, notice }) {
           ),
         );
         row.append(cell);
+        // Narrow screens show each reading as a card with its column names.
+        [...row.cells].forEach((item, index) => (item.dataset.label = readingColumns[index]));
         row.dataset.result = flagged.length
           ? "finding"
           : report.execution_complete
@@ -354,7 +363,7 @@ export function createInspection(client, { run, notice }) {
         ? record.findings.map((f) =>
             node(
               "li",
-              `${title(f.kind)} · ${title(f.metric)}: ${f.explanation}`,
+              `${label(f.metric)} (${title(f.kind)}): ${f.explanation}`,
             ),
           )
         : [
@@ -386,7 +395,8 @@ export function createInspection(client, { run, notice }) {
     $("mission-replay").hidden = !done;
     if (done) {
       const slider = $("replay-time"),
-        newMax = Math.min(30, Math.max(0.05, record.elapsed_seconds));
+        // Round up to the slider's step: a clamped end would hide the final events.
+        newMax = Math.min(30, Math.max(0.05, Math.ceil(record.elapsed_seconds * 20) / 20));
       slider.max = String(newMax);
       if (replayTime === null) slider.value = String(newMax);
       $("replay-play").disabled = motion.matches;
