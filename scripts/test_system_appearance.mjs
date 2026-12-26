@@ -11,7 +11,8 @@ test('public product page cannot start private telemetry or session requests',as
 test('the public feature sample and account actions do not rely on the console', async () => {
   const source = await readFile(new URL('onesa-ai-robot-frontend/public/index.html', root), 'utf8');
   assert.match(source, /<summary>View a synthetic inspection result<\/summary>/);
-  assert.match(source, /href="\/console">Sign in to the simulator<\/a>/);
+  assert.match(source, /class="opening-primary" href="\/demo">Explore the demo<\/a>/);
+  assert.match(source, /<nav aria-label="Product navigation">.*href="\/console">Sign in<\/a><\/nav>/);
   assert.match(source, /href="https:\/\/account\.onesa\.eu\/register\?product=robot&amp;platform=web&amp;audience=user">Create an Onesa account<\/a>/);
 });
 

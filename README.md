@@ -138,7 +138,8 @@ npm run build
 ROBOT_API_URL=http://127.0.0.1:8431 npm start
 ```
 
-Open `http://localhost:3431` for product information and `/console` for operator sign-in.
+Open `http://localhost:3431` for product information, `/demo` for the sample-data demo
+and `/console` for operator sign-in.
 The product is **pre-launch, under development**, with **protected access for
 authorized users**. To exercise the new administration software locally, explicitly
 set `ROBOT_ADMINISTRATOR_NAME` to the configured `ROBOT_OPERATOR_NAME`; leaving it

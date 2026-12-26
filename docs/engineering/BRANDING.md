@@ -105,6 +105,7 @@ replaces the Pump P-101 line drawing as the first view.
   both appearances. Inner screens keep the shared light and dark roles.
 - **Product screenshots:** `public/images/console-workspace-*.webp` and
   `public/images/inspection-report-*.webp` come from the isolated local simulator
-  (threshold scenario, synthetic data). Recapture both when the console's appearance
+  (threshold scenario, synthetic data); the workspace picture shows the console overview
+  since 2026-12-26. Recapture both when the console's appearance
   changes and update their provenance files; `scripts/test_system_appearance.mjs`
   checks the hashes.

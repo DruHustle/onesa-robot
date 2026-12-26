@@ -8,6 +8,7 @@ root = Path(__file__).resolve().parents[1]
 paths = [
     root / "onesa-ai-robot-frontend/contracts/openapi.json",
     root / "onesa-ai-robot-frontend/contracts/schema.ts",
+    root / "onesa-ai-robot-frontend/public/demo-app/reference.js",
 ]
 before = {p: p.read_bytes() for p in paths}
 subprocess.run(

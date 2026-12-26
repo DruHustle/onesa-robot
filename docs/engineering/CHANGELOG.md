@@ -1,5 +1,40 @@
 # Engineering changelog
 
+## 2026-12-26 — Public demo and console overview — unreleased
+
+Sign-in, sessions, roles, approvals, Stop, the watchdog and the API are unchanged, and
+nothing here enables physical movement.
+
+**Demo**
+- The product page's main button is now "Explore the demo". `/demo` opens the console
+  with sample data, without an account, session or cookie. Visitors can plan, approve
+  and watch an inspection, read its report, open earlier runs, move the humanoid, and
+  use Stop and reset. Changes disappear on reload.
+- "Sign in" is in the page's top bar. "Create an Onesa account" stays beside the button.
+- The demo is built from the console's own page and modules with a different client file.
+  There is no switch at run time, and its content policy refuses the Robot API. See
+  `onesa-ai-robot-frontend/README.md`.
+- The demo refuses what the simulator refuses: an inspection that starts too far from its
+  target, and a plan whose starting position or speed no longer holds at approval.
+- `/demo/`, `/console/` and `/privacy/` open the same pages as the addresses without the
+  final slash.
+
+**Console**
+- A new Overview comes first: the scene, the inspection robot, the current or latest
+  inspection with its progress, the humanoid, and how many things need attention. It
+  uses observations the console already had, plus one humanoid state read about every
+  15 seconds. It sends no command and renews no supervision.
+- The Overview keeps naming the waiting or running inspection while an older run is open,
+  and its button leads back to it. A cancelled, stopped or expired inspection says so and
+  does not count as needing attention; any other ending still does.
+- The scene shows the observed joint. It shows an old run only while that run replays, and
+  returns to the robot when something moves.
+- Opening a run moves keyboard focus to its report, or to the confirmation of a plan that
+  waits for approval.
+- After approval the page returns to the scene, so the run is in view. "Play replay" does
+  the same; before, it did nothing while the scene was off screen.
+- At 200% text on a 320-pixel screen, forms no longer reach past the screen edge.
+
 ## 2026-12-24 — New first page, console and mobile design — unreleased
 
 Presentation only. Sign-in, sessions, roles, approvals, Stop, the watchdog and the

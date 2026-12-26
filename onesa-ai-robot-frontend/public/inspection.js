@@ -1,4 +1,5 @@
 /** Mission views consume owned API records. Replay performs zero API requests. */
+import { createOverview } from "./overview.js";
 const $ = (id) => document.getElementById(id);
 const node = (tag, text, className) => {
   const value = document.createElement(tag);
@@ -93,19 +94,51 @@ export function createInspection(client, { run, notice }) {
     catalog = null,
     detail = null,
     status = null,
+    missions = [],
+    tasks = [],
     context = null,
     reading = false,
     lastHistory = 0,
+    lastActive = null,
     historySignature = "",
     selected = "",
     playing = false,
     frame = 0,
     replayTime = null,
     approvalSeen = null,
-    visible = true;
+    visible = true,
+    playWhenVisible = false,
+    // The scene shows the robot now. Only an active replay may draw the past.
+    replaying = false;
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const openRecord = (id) =>
+    run(async () => {
+      if (!(await open(id))) return;
+      if (detail.record.outcome === "awaiting_approval") {
+        // iPhone and iPad do not scroll to a field that a script focuses.
+        $("mission-approval").scrollIntoView({ block: "start" });
+        if (focusConfirmation({ preventScroll: true })) return;
+      }
+      $("mission-detail").scrollIntoView({ block: "start" });
+      // Keyboard and screen-reader users continue at the record, not at the button.
+      $("mission-title").focus({ preventScroll: true });
+    }, "Recorded inspection opened.");
+  // The approval window is short, so go straight to the field that confirms it.
+  function focusConfirmation(options) {
+    const field = $(
+      client.authenticationMethod === "onesa"
+        ? "mission-password-confirmed"
+        : "mission-password",
+    );
+    field.focus(options);
+    return document.activeElement === field;
+  }
+  const overview = createOverview(client, { openRecord });
+  const showOverview = () => {
+    if (status) overview.update({ status, missions, tasks, detail, catalog });
+  };
   function pause() {
-    playing = false;
+    playing = playWhenVisible = false;
     cancelAnimationFrame(frame);
     $("replay-play").textContent = "Play replay";
   }
@@ -113,9 +146,13 @@ export function createInspection(client, { run, notice }) {
     epoch++;
     authenticated = false;
     catalog = detail = status = context = null;
+    missions = [];
+    tasks = [];
+    replaying = false;
     selected = "";
     reading = false;
     lastHistory = 0;
+    lastActive = null;
     historySignature = "";
     pause();
     $("mission-detail").hidden = true;
@@ -147,6 +184,7 @@ export function createInspection(client, { run, notice }) {
     ])
       $(id).replaceChildren();
     scene(0, null);
+    overview.reset();
   }
   function scene(position, time) {
     if (Number.isFinite(position)) {
@@ -157,6 +195,9 @@ export function createInspection(client, { run, notice }) {
       $("scene-position").textContent =
         `${time === null ? "Observed joint" : "Replay calculation"}: ${position.toFixed(4)} rad`;
     }
+  }
+  function observe() {
+    if (status && !replaying) scene(status.position_radians, null);
   }
   function replayPosition(record, time) {
     const p = record.plan,
@@ -179,7 +220,7 @@ export function createInspection(client, { run, notice }) {
       time = Number($("replay-time").value);
     replayTime = time;
     $("replay-time-label").textContent = `${time.toFixed(2)} s`;
-    scene(replayPosition(record, time), time);
+    if (replaying) scene(replayPosition(record, time), time);
     $("replay-events").replaceChildren(
       ...record.events
         .filter((e) => e.elapsed_seconds <= time)
@@ -192,12 +233,22 @@ export function createInspection(client, { run, notice }) {
     );
   }
   function play() {
-    if (!detail || motion.matches || document.hidden || !visible) return;
+    if (!detail || motion.matches || document.hidden) return;
     if (playing) {
       pause();
       return;
     }
-    playing = true;
+    if (status?.active_task) {
+      notice("A run is in progress. Play the replay when it ends.");
+      return;
+    }
+    // The controls sit below a long report. Bring the scene back before it moves.
+    if (!visible) {
+      playWhenVisible = true;
+      $("overview").scrollIntoView({ block: "start" });
+      return;
+    }
+    playing = replaying = true;
     $("replay-play").textContent = "Pause replay";
     let previous = performance.now();
     if (Number($("replay-time").value) >= Number($("replay-time").max))
@@ -218,6 +269,7 @@ export function createInspection(client, { run, notice }) {
       replay();
       if (Number(slider.value) >= Number(slider.max)) {
         pause();
+        replaying = false;
         return;
       }
       frame = requestAnimationFrame(tick);
@@ -257,9 +309,10 @@ export function createInspection(client, { run, notice }) {
     $("mission-outcome").dataset.outcome = record.outcome;
     $("mission-pending").textContent =
       record.outcome === "awaiting_approval"
-        ? client.authenticationMethod === "onesa"
-          ? "Review the steps and source context below. Confirm approval using your current Onesa MFA session."
-          : "Review the steps and source context below. Password confirmation is required."
+        ? client.approvalHint ||
+          (client.authenticationMethod === "onesa"
+            ? "Review the steps and source context below. Confirm approval using your current Onesa MFA session."
+            : "Review the steps and source context below. Password confirmation is required.")
         : record.outcome === "running"
           ? "Keep this page connected. Stop or cancel remains available."
           : record.outcome === "completed_findings"
@@ -404,7 +457,9 @@ export function createInspection(client, { run, notice }) {
         ? "Reduced motion is enabled; use the replay position control."
         : "";
       replay();
-    } else if (status) scene(status.position_radians, null);
+    }
+    observe();
+    showOverview();
   }
   async function loadCatalog(current) {
     const data = await client.missionCatalog();
@@ -456,9 +511,11 @@ export function createInspection(client, { run, notice }) {
     if (current !== epoch || !authenticated) return;
     selected = id;
     replayTime = null;
+    replaying = false;
     detail = value;
     render();
     markSelected();
+    return true;
   }
   function markSelected() {
     for (const button of $("inspection-history").querySelectorAll(
@@ -474,6 +531,8 @@ export function createInspection(client, { run, notice }) {
     const list = await client.missions();
     if (current !== epoch || !authenticated) return;
     lastHistory = performance.now();
+    // The overview also renders after a failed read, so it only ever gets a list.
+    missions = Array.isArray(list.missions) ? list.missions : [];
     const signature = JSON.stringify(list.missions);
     if (signature === historySignature) return;
     historySignature = signature;
@@ -498,12 +557,7 @@ export function createInspection(client, { run, notice }) {
         button.setAttribute("aria-current", "true");
         li.classList.add("selected-run");
       }
-      button.addEventListener("click", () =>
-        run(async () => {
-          await open(item.id);
-          $("mission-detail").scrollIntoView({ block: "start" });
-        }, "Recorded inspection opened."),
-      );
+      button.addEventListener("click", () => openRecord(item.id));
       li.append(
         button,
         node("span", `${instant(item.created)} · ${plural(item.finding_count, "finding")} · ${item.id.slice(0, 8)}`),
@@ -586,8 +640,30 @@ export function createInspection(client, { run, notice }) {
       !detail ||
       approvalAge() > APPROVAL_WINDOW_SECONDS;
   }
-  async function refresh(value) {
+  // The list is read every few seconds. Read it at once when the task journal shows
+  // that an open plan or run changed, or that a run this page did not start is active.
+  function listIsBehind() {
+    const active = status.active_task;
+    if (active && active !== lastActive) {
+      lastActive = active;
+      if (!missions.some(({ id }) => id === active)) return true;
+    }
+    return missions.some(({ id, outcome }) => {
+      const state = tasks.find((task) => task.id === id)?.state;
+      return (
+        (outcome === "awaiting_approval" && state && state !== "proposed") ||
+        (outcome === "running" && state && state !== "running")
+      );
+    });
+  }
+  async function refresh(value, journal = []) {
     status = value;
+    tasks = journal;
+    if (status.active_task && replaying) {
+      pause();
+      replaying = false;
+    }
+    if (listIsBehind()) lastHistory = 0;
     updateReadiness();
     if (!authenticated || reading) return;
     reading = true;
@@ -611,8 +687,7 @@ export function createInspection(client, { run, notice }) {
         }
         render();
       }
-      if (status && (!detail || !terminal(detail.record)))
-        scene(status.position_radians, null);
+      observe();
     } catch (error) {
       if (current === epoch) {
         if (error.status === 401) reset();
@@ -622,7 +697,10 @@ export function createInspection(client, { run, notice }) {
         $("mission-approve-submit").disabled = true;
       }
     } finally {
-      if (current === epoch) reading = false;
+      if (current === epoch) {
+        reading = false;
+        showOverview();
+      }
     }
   }
   $("mission-form").addEventListener("submit", (event) => {
@@ -643,9 +721,10 @@ export function createInspection(client, { run, notice }) {
         detail = value;
         selected = value.id;
         replayTime = null;
+        replaying = false;
         lastHistory = 0;
         render();
-        $(client.authenticationMethod === "onesa" ? "mission-password-confirmed" : "mission-password").focus();
+        focusConfirmation();
       },
       "Review the plan and approve within 15 seconds.",
       event.currentTarget,
@@ -671,6 +750,10 @@ export function createInspection(client, { run, notice }) {
         if (current !== epoch || !authenticated) return;
         detail = value;
         render();
+        // The approved run moves in the scene above the form that was just used.
+        const watch = $("overview");
+        if (watch.getBoundingClientRect().top < 0)
+          watch.scrollIntoView({ block: "start" });
       },
       "Inspection running. Keep this page connected.",
       event.currentTarget,
@@ -736,6 +819,8 @@ export function createInspection(client, { run, notice }) {
   });
   $("replay-time").addEventListener("input", () => {
     pause();
+    // A live run keeps the scene; the recorded events still follow the slider.
+    replaying = !status?.active_task;
     replay();
   });
   $("replay-play").addEventListener("click", play);
@@ -747,8 +832,13 @@ export function createInspection(client, { run, notice }) {
     render();
   });
   const observer = new IntersectionObserver((entries) => {
-    visible = entries[0].isIntersecting;
-    if (!visible) pause();
+    visible = entries.at(-1).isIntersecting;
+    if (!visible) {
+      if (playing) pause();
+    } else if (playWhenVisible) {
+      playWhenVisible = false;
+      play();
+    }
   });
   observer.observe($("inspection-svg"));
   window.addEventListener("pagehide", pause);
@@ -765,9 +855,13 @@ export function createInspection(client, { run, notice }) {
       $("mission-submit").disabled = true;
       $("mission-approve-submit").disabled = true;
       $("mission-readiness").textContent = "Disconnected · observation stale";
+      overview.stale();
     },
     hasPending() {
-      return detail && !terminal(detail.record);
+      return (
+        Boolean(detail && !terminal(detail.record)) ||
+        tasks.some(({ state }) => state === "proposed")
+      );
     },
     guidance,
   };

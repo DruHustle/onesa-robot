@@ -5,6 +5,33 @@ operator shell uses the shared pinned Onesa foundation and connects to an
 independent authenticated software simulator through a fixed same-origin proxy.
 No browser storage retains passwords, session tokens or control keys.
 
+## Public demo
+
+`/demo` is the console with sample data, open to anyone without an account. The build
+makes it, so there is no second set of screens to maintain and no runtime switch:
+
+- `scripts/demo-page.mjs` turns `public/console.html` into `dist/demo.html`. It removes
+  the sign-in forms, session, sign-out, asset import and password fields, and adds the
+  "Demo with sample data" line. Each change must match exactly, so a console edit that
+  breaks the demo fails the build.
+- The build copies `app.js`, `inspection.js`, `overview.js` and `humanoid.js` unchanged
+  into `dist/demo-app/`. Their `./client.js` import then finds
+  `public/demo-app/client.js`, which answers from `simulator.js` in memory. `/console`
+  keeps loading `/client.js` and never loads anything from `demo-app`.
+- The page's own content policy allows connections only to the packaged reference
+  models. The browser refuses any Robot API request and any form post from it.
+  It names `https` and `http` separately, because Safari matches nothing against a bare
+  `*` host with a path.
+- `public/demo-app/reference.js` holds the pump, robot, scenarios, skills and joint
+  limits. `scripts/generate-contracts.py` writes it from the backend definitions and
+  `scripts/check-contracts.py` rejects drift. The simulator's timing and rules are a
+  port of `robot_api/inspection.py` and `humanoid.py`; change them together.
+
+Changes last until the page is reloaded. An element with `data-demo-account="reason"`
+explains that the action needs an account and offers sign-in.
+
+## Console access
+
 When the backend enables shared Onesa identity, `/console` offers **Continue with
 Onesa** and a link to the central account/product-access hub. The same account can
 hold Robot viewer, operator or administrator access; global Onesa administrators

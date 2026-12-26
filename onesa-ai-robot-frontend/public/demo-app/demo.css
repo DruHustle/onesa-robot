@@ -1,0 +1,39 @@
+/* The public demo: the console with one fixed line above it. */
+.demo-bar { position: sticky; top: 0; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; min-height: 44px; padding: 0 var(--page-gutter); background: var(--opening-ink); color: var(--opening-text); font-size: .9375rem; }
+.demo-shell .demo-bar p { margin: 0; color: var(--opening-text); font-weight: 650; line-height: 1.4; }
+.demo-bar nav { gap: 0 20px; }
+.demo-shell .demo-bar a { display: inline-flex; align-items: center; min-height: 44px; color: var(--opening-text); font-weight: 550; }
+.demo-shell .demo-bar .demo-sign-in { color: var(--opening-accent); font-weight: 700; }
+.demo-bar :focus-visible { outline-color: var(--opening-text); outline-offset: -3px; }
+@media (prefers-color-scheme: dark) { .demo-bar { background: color-mix(in srgb, var(--opening-accent) 14%, var(--opening-ink)); } }
+
+/* The workspace bar sits below the demo line, and jump targets clear both. */
+.demo-shell { --workspace-offset: calc(var(--demo-bar, 2.75rem) + var(--demo-toolbar, 5rem) + .75rem); }
+.demo-shell .toolbar { top: var(--demo-bar, 2.75rem); }
+.demo-shell .mission-configuration { top: var(--workspace-offset); }
+
+/* Bring the robots, the inspection and the scene into the first view. */
+.demo-shell .site-header { padding-block: .25rem; }
+.demo-shell #console { padding-top: 1rem; }
+.demo-shell h1 { font-size: clamp(1.5rem, 1.3rem + .8vw, 2rem); }
+.demo-shell #console-description { margin-top: .25rem; font-size: .9375rem; }
+.demo-shell .workspace-nav { margin: .5rem 0 0; }
+.demo-shell .toolbar { padding-block: .5rem; }
+.demo-shell #overview { padding-top: .75rem; }
+.demo-shell .overview-grid { margin-top: .625rem; }
+
+.demo-account { width: min(28rem, calc(100% - 2.5rem)); padding: 1.75rem; border: 1px solid var(--onesa-border); border-radius: var(--robot-card); background: var(--onesa-canvas); color: var(--onesa-text); }
+.demo-account::backdrop { background: #07191dcc; }
+.demo-account h2 { font-size: 1.375rem; }
+.demo-account p { margin: .625rem 0 1.25rem; }
+.demo-account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
+.demo-account-actions a:not(.button) { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; }
+
+@media (max-width: 700px) {
+  /* One scrolling row of shortcuts, and the state beside Stop, keep the overview high. */
+  .demo-shell .workspace-nav { display: flex; flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(var(--page-gutter) * -1); padding: .25rem var(--page-gutter); scrollbar-width: none; }
+  .demo-shell .workspace-nav a { flex: none; padding: .5rem 1rem; }
+  .demo-shell .toolbar { flex-wrap: wrap; gap: .5rem .75rem; }
+  .demo-shell .toolbar #next-step { flex: 1 1 8rem; min-width: 0; line-height: 1.4; }
+  .demo-shell .toolbar-actions { flex: 0 1 auto; width: auto; max-width: 100%; }
+}
