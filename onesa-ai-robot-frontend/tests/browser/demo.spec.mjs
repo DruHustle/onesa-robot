@@ -31,6 +31,8 @@ test('a visitor opens the demo, inspects the pump and reads the report without a
  await expect(page.getByText('Demo with sample data')).toBeVisible();
  await expect(page.locator('#overview-attention')).toHaveText('2 things need your attention.');
  await expect(page.locator('#environment')).toHaveText('Sample data');
+ // The newest finished run is open, but the scene shows where the robot is now.
+ await expect(page.locator('#scene-position')).toHaveText('Observed joint: -0.3000 rad');
 
  // Screen 1: plan, approve, watch and finish an inspection.
  await page.locator('#overview-robot-action').click();
@@ -47,6 +49,8 @@ test('a visitor opens the demo, inspects the pump and reads the report without a
  await expect(page.locator('#overview-inspection-text')).toHaveText('Pump P-101: 1 finding to review',{timeout:15000});
  await page.locator('#overview-inspection-action').click();
  await expect(page.locator('#mission-detail')).toBeInViewport();
+ // Keyboard and screen-reader users continue at the report they asked for.
+ await expect(page.locator('#mission-title')).toBeFocused();
  await expect(page.locator('#mission-detail')).toContainText('Observation and telemetry differ');
 
  // Screen 2: the run records hold the new run and an earlier interrupted one.

@@ -29,7 +29,10 @@ export function ago(seconds) {
 }
 
 /** The inspection robot, from the verified simulator observation. */
-export function robotCard(status, { detail, canOperate = true } = {}) {
+export function robotCard(
+  status,
+  { detail, missions = [], canOperate = true } = {},
+) {
   if (!status)
     return {
       tone: "unknown",
@@ -49,16 +52,19 @@ export function robotCard(status, { detail, canOperate = true } = {}) {
       action: canOperate ? "Reset the robot" : "",
       target: "reset-form",
     };
-  if (status.active_task)
+  if (status.active_task) {
+    const asset =
+      detail?.id === status.active_task
+        ? detail.record.plan.asset.name || "the pump"
+        : missions.find(({ id }) => id === status.active_task)?.asset;
     return {
       tone: "active",
       state: "Working",
-      text:
-        detail?.id === status.active_task
-          ? `Inspecting ${detail.record.plan.asset.name || "the pump"}`
-          : "Running a joint movement",
+      // Joint movements and other operators' runs are not in this person's list.
+      text: asset ? `Inspecting ${asset}` : "A simulation is running",
       meta: contact,
     };
+  }
   return {
     tone: "ready",
     state: "Ready",
@@ -69,28 +75,68 @@ export function robotCard(status, { detail, canOperate = true } = {}) {
   };
 }
 
+const isOpen = (outcome) => ["awaiting_approval", "running"].includes(outcome);
+
+/** The newest known result of one listed inspection.
+ *
+ *  The list is read every few seconds. The open record and the task journal are
+ *  fresher, so they decide when they know more.
+ */
+function latestResult(mission, { status, tasks = [], detail }) {
+  const task = tasks.find(({ id }) => id === mission.id);
+  const listed = {
+    outcome: mission.outcome,
+    findings: mission.finding_count,
+    reason: task?.reason,
+  };
+  if (detail?.id === mission.id) {
+    const { outcome, findings, events } = detail.record;
+    const ended = events.findLast(({ kind }) =>
+      ["interrupted", "failed"].includes(kind),
+    );
+    return {
+      outcome,
+      findings: findings.length,
+      reason: ended?.detail || listed.reason,
+    };
+  }
+  if (status?.active_task === mission.id)
+    return { ...listed, outcome: "running" };
+  if (!isOpen(mission.outcome) || !task) return listed;
+  const outcome = {
+    proposed: "awaiting_approval",
+    running: "running",
+    cancelled: "interrupted",
+  }[task.state];
+  return { ...listed, outcome: outcome || "recording" };
+}
+
 /** The inspection in progress, or otherwise the most recent one. */
-export function inspectionCard({ status, missions, detail, catalog }, now) {
-  const record = detail?.record;
+export function inspectionCard(
+  { status, missions, tasks, detail, catalog },
+  now,
+) {
   // Without contact the last known step could be long over, so it is not shown.
-  if (!status && record && ["awaiting_approval", "running"].includes(record.outcome))
-    return {
-      tone: "unknown",
-      state: "No contact",
-      text: "The recorded result appears when contact returns.",
-      meta: "",
-    };
-  if (record?.outcome === "awaiting_approval")
-    return {
-      tone: "active",
-      state: "Waiting for you",
-      text: "Your plan is ready to review and approve.",
-      meta: `${record.plan.steps.length} steps`,
-      action: "Review the plan",
-      target: "mission-approval",
-    };
-  if (record?.outcome === "running") {
+  const noContact = {
+    tone: "unknown",
+    state: "No contact",
+    text: "The recorded result appears when contact returns.",
+    meta: "",
+  };
+  const active = missions.find(({ id }) => id === status?.active_task);
+  const record = detail?.record;
+  if (record && isOpen(record.outcome) && (!active || active.id === detail.id)) {
+    if (!status) return noContact;
     const { steps } = record.plan;
+    if (record.outcome === "awaiting_approval")
+      return {
+        tone: "active",
+        state: "Waiting for you",
+        text: "Your plan is ready to review and approve.",
+        meta: `${steps.length} steps`,
+        action: "Review the plan",
+        target: "mission-approval",
+      };
     const done = record.events.filter(
       ({ kind }) => kind === "step_completed",
     ).length;
@@ -106,7 +152,7 @@ export function inspectionCard({ status, missions, detail, catalog }, now) {
       progress: steps.length ? done / steps.length : 0,
     };
   }
-  const latest = missions[0];
+  const latest = active || missions[0];
   if (!latest)
     return {
       tone: "unknown",
@@ -114,21 +160,44 @@ export function inspectionCard({ status, missions, detail, catalog }, now) {
       text: "Your first inspection will appear here.",
       meta: "",
     };
+  const { outcome, findings, reason } = latestResult(latest, {
+    status,
+    tasks,
+    detail,
+  });
+  if (!status && isOpen(outcome)) return noContact;
   const base = {
     meta: ["Latest inspection", ago(now - latest.created)]
       .filter(Boolean)
       .join(" · "),
     mission: latest.id,
   };
-  if (latest.outcome === "completed_findings")
+  // Another record is open on the page. These actions open the current one.
+  if (outcome === "awaiting_approval")
+    return {
+      ...base,
+      tone: "active",
+      state: "Waiting for you",
+      text: `${latest.asset}: your plan is ready to review and approve`,
+      action: "Review the plan",
+    };
+  if (outcome === "running")
+    return {
+      ...base,
+      tone: "active",
+      state: "Running",
+      text: `${latest.asset}: inspection in progress`,
+      action: "Follow the run",
+    };
+  if (outcome === "completed_findings")
     return {
       ...base,
       tone: "attention",
       state: "Needs review",
-      text: `${latest.asset}: ${plural(latest.finding_count, "finding")} to review`,
+      text: `${latest.asset}: ${plural(findings, "finding")} to review`,
       action: "Open the report",
     };
-  if (latest.outcome === "completed_normal")
+  if (outcome === "completed_normal")
     return {
       ...base,
       tone: "ready",
@@ -136,15 +205,21 @@ export function inspectionCard({ status, missions, detail, catalog }, now) {
       text: `${latest.asset}: readings within the reference limits`,
       action: "Open the report",
     };
-  if (["interrupted", "failed"].includes(latest.outcome))
+  if (["interrupted", "failed"].includes(outcome)) {
+    const [state, text] = {
+      proposal_expired: ["Not started", "the plan expired before approval"],
+      operator_cancel: ["Cancelled", "you cancelled this inspection"],
+      operator_stop: ["Stopped", "ended by Stop"],
+    }[reason] || ["Not completed", "the inspection ended without a result"];
     return {
       ...base,
-      tone: "attention",
-      state: "Not completed",
-      text: `${latest.asset}: the run ended early`,
+      // An ending the operator chose, or a plan that never ran, needs no attention.
+      tone: deliberate.has(reason) ? "unknown" : "attention",
+      state,
+      text: `${latest.asset}: ${text}`,
       action: "See what happened",
     };
-  // The list can still show a run as open for a moment after it finished.
+  }
   return {
     ...base,
     tone: "active",
@@ -248,6 +323,7 @@ export function createOverview(client, { openRecord }) {
     const cards = {
       robot: robotCard(shown.status, {
         detail: shown.detail,
+        missions: shown.missions,
         canOperate: client.canOperate !== false,
       }),
       inspection: inspectionCard(shown, now),
@@ -311,9 +387,9 @@ export function createOverview(client, { openRecord }) {
       if (place.tagName === "DETAILS") place.open = true;
       place.scrollIntoView({ block: "start" });
       // Move keyboard and screen-reader users along with the page.
-      place.querySelector("summary, select, input:not([hidden])")?.focus({
-        preventScroll: true,
-      });
+      place
+        .querySelector('summary, select, input:not([hidden], [type="hidden"])')
+        ?.focus({ preventScroll: true });
     });
 
   return {

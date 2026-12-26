@@ -20,6 +20,8 @@ makes it, so there is no second set of screens to maintain and no runtime switch
   keeps loading `/client.js` and never loads anything from `demo-app`.
 - The page's own content policy allows connections only to the packaged reference
   models. The browser refuses any Robot API request and any form post from it.
+  It names `https` and `http` separately, because Safari matches nothing against a bare
+  `*` host with a path.
 - `public/demo-app/reference.js` holds the pump, robot, scenarios, skills and joint
   limits. `scripts/generate-contracts.py` writes it from the backend definitions and
   `scripts/check-contracts.py` rejects drift. The simulator's timing and rules are a

@@ -27,7 +27,7 @@ async function run(demoState,scenario,seconds=6.5){
 test('the demo page is the console page without sign-in, passwords, API addresses or form targets',async()=>{
  const source=await read('public/console.html'),page=demoPage(source);
  assert.doesNotMatch(page,/\/api\/|type="password"|<form[^>]*\saction=|src="\/(?:app|inspection|overview|humanoid|client)\.js"/);
- assert.match(page,/<meta http-equiv="Content-Security-Policy" content="connect-src \*:\*\/models\/nvidia\/; form-action 'none'">/);
+ assert.match(page,/<meta http-equiv="Content-Security-Policy" content="connect-src https:\/\/\*:\*\/models\/nvidia\/ http:\/\/\*:\*\/models\/nvidia\/; form-action 'none'">/);
  assert.match(page,/<p>Demo with sample data<\/p>.*<a href="\/">Back to start<\/a><a class="demo-sign-in" href="\/console">Sign in<\/a>/);
  for(const kept of ['id="overview"','id="inspection"','id="mission-records"','id="humanoid"','id="joint-tools"','No physical device is connected.','not factory acceptance limits','Development privacy and session information'])
   assert.ok(page.includes(kept),kept);
@@ -177,4 +177,86 @@ test('the overview reports only what the observations say',()=>{
  assert.equal(humanoidCard(null).state,'Not checked');
  assert.equal(humanoidCard({mode:'simulation',physical_actuation:false,stopped:true,positions:{},history:[{state:'cancelled',reason:'operator_stop'}]}).state,'Stopped');
  assert.deepEqual([ago(5),ago(840),ago(7200),ago(90000),ago(NaN)],['just now','14 min ago','2 h ago','1 day ago','']);
+});
+
+test('the overview names the live or waiting inspection while an older record is open',()=>{
+ const older={id:'old',record:{outcome:'completed_normal',findings:[],events:[],plan:{asset:{name:'Pump P-101'},steps:[]}}};
+ const list=(outcome)=>[{id:'new',asset:'Pump P-101',outcome,finding_count:0,created:START-5},{id:'old',asset:'Pump P-101',outcome:'completed_normal',finding_count:0,created:START-900}];
+ const card=(outcome,{status={active_task:null},tasks=[],detail=older}={})=>inspectionCard({status,missions:list(outcome),tasks,detail,catalog:null},START);
+
+ const waiting=card('awaiting_approval',{tasks:[{id:'new',state:'proposed',reason:'awaiting_operator'}]});
+ assert.deepEqual([waiting.state,waiting.action,waiting.mission],['Waiting for you','Review the plan','new']);
+ const live={status:{active_task:'new'},tasks:[{id:'new',state:'running',reason:'operator_approved'}]};
+ const running=card('running',live);
+ assert.deepEqual([running.state,running.action,running.mission],['Running','Follow the run','new']);
+ // The list is read every few seconds, so the current status and tasks decide.
+ assert.equal(card('awaiting_approval',live).state,'Running');
+ assert.equal(card('awaiting_approval',{tasks:[{id:'new',state:'cancelled',reason:'proposal_expired'}]}).state,'Not started');
+ assert.equal(card('running',{tasks:[{id:'new',state:'completed',reason:'completed_normal'}]}).state,'Updating');
+ for(const outcome of ['awaiting_approval','running'])assert.equal(card(outcome,{status:null}).state,'No contact');
+
+ const text=(active_task,detail,missions=list('running'))=>robotCard({stopped:false,active_task},{detail,missions}).text;
+ assert.equal(text('new',older),'Inspecting Pump P-101');
+ assert.equal(text('old',older,[]),'Inspecting Pump P-101');
+ // A joint movement and another operator's inspection look the same from here.
+ assert.equal(text('unlisted',older),'A simulation is running');
+});
+
+test('a plan that never ran, a cancelled run and a Stop need no attention',()=>{
+ const card=(reason,outcome='interrupted',detail=null)=>inspectionCard({status:{active_task:null},missions:[{id:'1',asset:'Pump P-101',outcome,finding_count:0,created:START-60}],tasks:reason?[{id:'1',state:'cancelled',reason}]:[],detail,catalog:null},START);
+ for(const [reason,state,text] of [
+  ['proposal_expired','Not started','Pump P-101: the plan expired before approval'],
+  ['operator_cancel','Cancelled','Pump P-101: you cancelled this inspection'],
+  ['operator_stop','Stopped','Pump P-101: ended by Stop'],
+ ]){
+  const shown=card(reason);
+  assert.deepEqual([shown.tone,shown.state,shown.text,shown.action,shown.mission],['unknown',state,text,'See what happened','1']);
+  // The open record knows the reason even when the task journal does not list it.
+  const record={outcome:'interrupted',findings:[],events:[{kind:'interrupted',detail:reason}]};
+  assert.equal(card('','interrupted',{id:'1',record}).state,state);
+ }
+ for(const reason of ['operator_connection_lost','actuator_failure','process_restart',''])
+  assert.deepEqual([card(reason).tone,card(reason).state],['attention','Not completed'],reason);
+ assert.equal(card('safety_gate','failed').tone,'attention');
+});
+
+/** Moves the demo joint in Diagnostics and waits for the end of the movement. */
+async function moveJoint(state,target_radians,duration_seconds){
+ const command_id=crypto.randomUUID();
+ await state.call(api+'tasks',{command_id,target_radians,duration_seconds});
+ await state.call(`${api}tasks/${command_id}/approve`,{confirmed:true});
+ await state.supervise(duration_seconds+.5);
+}
+
+test('an inspection too far from its target is refused, as the safety gate does',async()=>{
+ const state=demo();
+ await moveJoint(state,1,8);
+ assert.ok(Math.abs((await state.call(api+'status')).position_radians-1)<1e-9);
+ await assert.rejects(state.call(api+'missions',mission()),/too far from the inspection position/);
+ await moveJoint(state,.5,4);
+ assert.equal((await run(state,'normal')).record.outcome,'completed_normal');
+});
+
+test('an inspection plan is refused once the joint has moved',async()=>{
+ const state=demo(),plan=await state.call(api+'missions',mission());
+ await moveJoint(state,.1,2);
+ await assert.rejects(state.call(`${api}missions/${plan.id}/approve`,approval(plan)),/joint has moved since this plan/);
+ assert.equal((await state.call(api+'status')).active_task,null);
+});
+
+test('a joint proposal is checked again from the current position at approval',async()=>{
+ const state=demo(),command_id=crypto.randomUUID();
+ await state.call(api+'tasks',{command_id,target_radians:-.7,duration_seconds:2});
+ await run(state,'normal');
+ await assert.rejects(state.call(`${api}tasks/${command_id}/approve`,{confirmed:true}),/now too fast for the joint limits/);
+ assert.equal((await state.call(api+'status')).active_task,null);
+});
+
+test('the hosted site serves each page with and without a final slash, like the local server',async()=>{
+ const {rewrites,trailingSlash}=JSON.parse(await read('vercel.json')),server=await read('server.mjs');
+ assert.equal(trailingSlash,undefined);
+ for(const name of ['console','demo','privacy'])for(const path of ['/'+name,`/${name}/`]){
+  assert.deepEqual(rewrites.filter(({source})=>source===path),[{source:path,destination:`/${name}.html`}]);
+  assert.ok(server.includes(`['${path}','${name}.html']`),path);
+ }
 });

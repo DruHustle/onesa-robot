@@ -260,7 +260,7 @@ async function refresh(force=true) {
     if(!tasks.length){const li=document.createElement('li');li.textContent='No simulation tasks yet. Reset the stop state to create a proposal.';byId('history').append(li);}
     simulatorStopped=status.stopped;
     setObservationReady(true);
-    void inspector.refresh(status);
+    void inspector.refresh(status,tasks);
   } catch(error) {if(current!==generation) return;if(error.status===401){notice(sessionEnded(error));return;}if(revision!==observationRevision)return;setObservationReady(false);byId('reset-form').hidden=!canOperate;inspector.stale();byId('stop-state').textContent='Unavailable — current observation could not be verified';byId('connection').textContent='Disconnected — telemetry is stale; the gateway watchdog stops running simulation tasks.';byId('position').textContent='Stale · latest response unavailable';byId('next-step').textContent=operatorNextStep(null,'');notice(error.message);}
   finally {await Promise.allSettled(observations);if(polling===owner)polling=null;owner.finish();}
 }

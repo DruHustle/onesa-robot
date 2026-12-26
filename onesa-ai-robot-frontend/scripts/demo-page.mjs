@@ -12,7 +12,9 @@ export const demoModules = ['app.js', 'inspection.js', 'overview.js', 'humanoid.
 
 // Only the packaged visual models may be fetched. The browser refuses any other
 // connection from this page, including every Robot API address, and any form post.
-const policy = "connect-src *:*/models/nvidia/; form-action 'none'";
+// Both schemes are named because WebKit matches no address against a bare `*` host
+// that has a port or path. The response header still limits connections to this site.
+const policy = "connect-src https://*:*/models/nvidia/ http://*:*/models/nvidia/; form-action 'none'";
 const register = 'https://account.onesa.eu/register?product=robot&amp;platform=web&amp;audience=user';
 
 const bar = `<aside class="demo-bar" aria-label="Demo"><p>Demo with sample data</p><nav aria-label="Leave the demo"><a href="/">Back to start</a><a class="demo-sign-in" href="/console">Sign in</a></nav></aside>`;

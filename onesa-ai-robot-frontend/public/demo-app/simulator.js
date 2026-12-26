@@ -526,6 +526,11 @@ export function createSimulator({ clock = () => Date.now() / 1000 } = {}) {
       refuse(409, "Review and approve this exact plan.");
     if (stopped || active || body.active || body.pending)
       refuse(409, "The simulator is stopped or already running.");
+    // The joint can move between a plan and its approval, so check the start again.
+    if (task.record && Math.abs(task.record.plan.start_radians - position) > 1e-12)
+      refuse(422, "The joint has moved since this plan was made. Create a new plan.");
+    if (!task.record && !withinLimits(Math.abs(task.target - position), task.duration))
+      refuse(422, "This movement is now too fast for the joint limits. Create a new proposal.");
     start(task, now);
     return task;
   }
@@ -634,6 +639,8 @@ export function createSimulator({ clock = () => Date.now() / 1000 } = {}) {
       const { command_id: id, scenario, seed } = value;
       if (!catalog.scenarios.some((item) => item.id === scenario))
         refuse(422, "Choose one of the listed scenarios.");
+      if (!withinLimits(Math.abs(TARGET - position), MOTION_SECONDS))
+        refuse(422, "The joint is too far from the inspection position to move there safely. Move it closer to 0.1 rad in Diagnostics first.");
       const record = await planned({ id, scenario, seed, start: position, at: now });
       const task = {
         id,

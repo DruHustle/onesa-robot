@@ -2,12 +2,12 @@
   "schema_version": 1,
   "asset": "console-workspace-*.webp",
   "files": {
-    "console-workspace-dark-1920.webp": "8762a3fa5e3603ef13b75c6e99f3355a04974409f3b7f9ab6cbde059ed5eb6b8",
-    "console-workspace-dark-960.webp": "50f892baebba395f0972704e026033236c9fc2e66bf0e7b317a95f116d67bfa5",
-    "console-workspace-dark-phone.webp": "608c179d2e1a95f7ec592809164899d8c54e4b7a379dcdb84ce9cbb998948579",
-    "console-workspace-light-1920.webp": "84f8388267a8b5e706cbe6f649c36cbc8c8d9afc34e73f90fe81c0b052bde179",
-    "console-workspace-light-960.webp": "00571b784130da6824d6608d96b4b16817263b3d2d28e2aac4e53eadb8475f9b",
-    "console-workspace-light-phone.webp": "6ad18e6c10eb8daf0d54d9a7e23484f9ebfb4666129bb54bc0d121fa0dbe1398"
+    "console-workspace-dark-1920.webp": "eae3710d6eee056c2464b421f95934bd448a1644c3df4d51eb351818856b88c9",
+    "console-workspace-dark-960.webp": "10155f91a18a372ed7a4eb65b28bf7ea424459b8e686f9048c1a77493ebbad41",
+    "console-workspace-dark-phone.webp": "a613c5fc21c6dfaaa3fae066d1a11ccdf9e51bfd4b7ff2d416ebbeb38391d482",
+    "console-workspace-light-1920.webp": "ca46897a9ef84c86aca3ffd668168d7d7a60bc2e1cd6e1ab7d9e8150fc32d5e6",
+    "console-workspace-light-960.webp": "29a55aec12ecbba0c46a488ebcabb3be607a04e2df18be5c7a4e1dbe0a9360ce",
+    "console-workspace-light-phone.webp": "cc89ab82cdb14481ef9cb8b1dd177f78e74f87721918e11d4283539484128391"
   },
   "authorship": "Screenshot of the Onesa Robot operator console overview, captured from the isolated local synthetic simulator (threshold scenario) on 2026-12-26",
   "third_party_media": false,
