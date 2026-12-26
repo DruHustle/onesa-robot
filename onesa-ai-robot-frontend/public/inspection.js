@@ -114,20 +114,23 @@ export function createInspection(client, { run, notice }) {
   const openRecord = (id) =>
     run(async () => {
       if (!(await open(id))) return;
-      if (detail.record.outcome === "awaiting_approval" && focusConfirmation())
-        return;
+      if (detail.record.outcome === "awaiting_approval") {
+        // iPhone and iPad do not scroll to a field that a script focuses.
+        $("mission-approval").scrollIntoView({ block: "start" });
+        if (focusConfirmation({ preventScroll: true })) return;
+      }
       $("mission-detail").scrollIntoView({ block: "start" });
       // Keyboard and screen-reader users continue at the record, not at the button.
       $("mission-title").focus({ preventScroll: true });
     }, "Recorded inspection opened.");
   // The approval window is short, so go straight to the field that confirms it.
-  function focusConfirmation() {
+  function focusConfirmation(options) {
     const field = $(
       client.authenticationMethod === "onesa"
         ? "mission-password-confirmed"
         : "mission-password",
     );
-    field.focus();
+    field.focus(options);
     return document.activeElement === field;
   }
   const overview = createOverview(client, { openRecord });

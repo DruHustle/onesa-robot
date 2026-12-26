@@ -20,6 +20,23 @@ async function openDemo(page,path='/demo'){
  await expect(page.locator('#overview-inspection-state')).toHaveText('Needs review');
 }
 
+test('reviewing a waiting plan brings it into view where focus does not scroll the page',async({page})=>{
+ // iPhone and iPad do not scroll to a field that a script focuses.
+ await page.addInitScript(()=>{const focus=HTMLElement.prototype.focus;HTMLElement.prototype.focus=function(){focus.call(this,{preventScroll:true});};});
+ // Without animation, an earlier scroll cannot carry the field past the screen by chance.
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.setViewportSize({width:390,height:844});
+ await openDemo(page);
+ await page.locator('#overview-robot-action').click();
+ await page.getByRole('button',{name:'Generate inspection plan'}).click();
+ await expect(page.locator('#mission-password-confirmed')).toBeFocused();
+ await page.locator('#inspection-history button').filter({hasText:'Interrupted'}).first().click();
+ await expect(page.locator('#mission-outcome')).toHaveText('Interrupted · not completed');
+ await page.locator('#overview-inspection-action').click();
+ await expect(page.locator('#mission-password-confirmed')).toBeFocused();
+ await expect(page.locator('#mission-password-confirmed')).toBeInViewport();
+});
+
 test('a visitor opens the demo, inspects the pump and reads the report without an account',async({page,context})=>{
  test.slow(); // Real inspection time plus three screens.
  const api=watchApi(page),errors=[];
