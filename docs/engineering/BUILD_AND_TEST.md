@@ -342,6 +342,13 @@ The build refuses any page whose header does not start with the single lockup in
 `scripts/brand-lockup.mjs`; `tests/brand-lockup.test.mjs` and the mobile
 `brand.test.mjs` check the same markup and the native copy of the pinned mark.
 
+`tests/demo.test.mjs` and `tests/browser/demo.spec.mjs` cover the public demo: the page
+is built from the console without sign-in or password fields, its modules are identical
+to the console's, no call reaches the network, and the browser refuses the API from that
+page. The browser cases open it from the first page without a session, run an inspection
+to its report, use Stop, reset and a humanoid motion, reload, and confirm that a
+signed-in session and its workspace stay as they were.
+
 `tests/browser/workflow-clarity.spec.mjs` checks the script-free 404 page in both
 appearances at 320 and 1440 pixels, the stated reason on a disabled plan button,
 the sticky console status, the approval countdown and its expiry explanation

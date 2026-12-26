@@ -70,6 +70,10 @@
       "destination": "/console.html"
     },
     {
+      "source": "/demo",
+      "destination": "/demo.html"
+    },
+    {
       "source": "/privacy",
       "destination": "/privacy.html"
     },

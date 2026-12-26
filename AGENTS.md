@@ -117,7 +117,8 @@ invented PASS. No local runner registration or protection activation is implied.
 The public product at `/` and development privacy at `/privacy` are script-free
 and never read operator data. `/console`
 loads only the authenticated simulator API; menus and hidden markup are not access
-controls. Preserve the configured operator and existing credentials in legacy mode, device
+controls. `/demo` is built from the console with in-memory sample data and must never
+reach the API; no runtime flag may switch between them. Preserve the configured operator and existing credentials in legacy mode, device
 bearer isolation, object ownership, expiring proposals, session/heartbeat revocation,
 independent software motion gate. The owner has requested session-bound administrator
 allow/block permission for future physical controllers; hardware is still in development.

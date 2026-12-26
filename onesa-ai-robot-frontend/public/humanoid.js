@@ -110,6 +110,7 @@ async function refresh(force=false) {
     if(value.connection==='simulated_actuators'&&!value.stopped&&value.active_command&&value.owns_active&&!haltRequired)await client.humanoidHeartbeat(value.active_command);
     if(current!==epoch)return;
     observation=value;
+    window.dispatchEvent(new CustomEvent('onesa:humanoid-observed',{detail:value}));
     supervising=Boolean(value.pending||value.owns_active);
     if(!supervising)haltRequired=false;
     draw(value.positions);review(value.pending);

@@ -12,7 +12,7 @@ window.addEventListener('onesa:stop-verified',()=>{
  client.supervisionPaused=false;
  void refresh();
 });
-const environments=new Map([['local','Development'],['staging','Staging'],['production','Production']]);
+const environments=new Map([['local','Development'],['staging','Staging'],['production','Production'],['demo','Sample data']]);
 let fastPoll=false,lastIdlePoll=0;
 const localSimulator = ['127.0.0.1','localhost','[::1]'].includes(window.location?.hostname);
 const returnedFromRegistration = Boolean(window.location?.search)

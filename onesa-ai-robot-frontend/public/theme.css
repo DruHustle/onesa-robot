@@ -144,6 +144,8 @@ summary:hover { text-decoration: underline; text-underline-offset: .25em; }
 .product-shot + details.scope-note { margin-top: 1.5rem; }
 .section-heading { margin-bottom: clamp(2rem, 4vw, 3rem); }
 .intro { max-width: 42rem; margin: 1rem 0 0; color: var(--onesa-muted); font-size: clamp(1.0625rem, 1rem + .35vw, 1.25rem); }
+.section-link { margin: .75rem 0 0; }
+.section-link a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--onesa-accent); font-weight: 600; text-underline-offset: .25em; }
 .section-icon { display: block; width: 2.25rem; height: 2.25rem; margin-bottom: 1.125rem; fill: none; stroke: var(--onesa-accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .product-shot { margin: 0; border: 1px solid var(--robot-line); border-radius: var(--robot-card); overflow: hidden; background: var(--onesa-canvas); }
 .product-shot img { display: block; width: 100%; height: auto; }
@@ -238,6 +240,28 @@ dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 label[id$="-identity-label"] { display: flex; align-items: flex-start; gap: .75rem; padding: .5rem 0; }
 label[id$="-identity-label"] input[type="checkbox"] { width: 24px; min-width: 24px; height: 24px; min-height: 24px; margin: 0; accent-color: var(--onesa-accent); }
 
+/* Overview: each robot, the current inspection and what needs attention. */
+.operator-shell #overview { padding-top: 1.25rem; }
+.overview-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1.5rem; }
+.overview-heading h2 { font-size: 1.375rem; letter-spacing: -.02em; }
+.overview-heading p { margin: 0; font-size: .9375rem; font-weight: 600; }
+.overview-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(18rem, 1fr); gap: 1rem; align-items: stretch; margin-top: .875rem; }
+.overview-cards { display: grid; grid-auto-rows: 1fr; gap: .75rem; min-width: 0; }
+.overview-grid .inspection-scene { display: flex; flex-direction: column; }
+.overview-grid .inspection-scene svg { flex: 1 1 auto; min-height: 0; }
+.overview-card { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: .875rem 1.25rem; border: 1px solid var(--robot-line); border-radius: var(--robot-card); background: var(--onesa-surface); }
+.overview-card-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .375rem .75rem; width: 100%; }
+.overview-card h3 { font-size: 1.0625rem; letter-spacing: -.01em; }
+.overview-card p { margin: .375rem 0 0; font-size: .9375rem; line-height: 1.45; }
+.overview-card .overview-meta { margin-top: .125rem; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.overview-card progress { width: 100%; height: 8px; margin-top: .625rem; accent-color: var(--onesa-accent); }
+.overview-card button { min-height: 2.75rem; margin: auto 0 -.5rem; padding: .25rem 0; border: 0; border-radius: .375rem; background: none; text-align: left; }
+.overview-card button:hover { text-decoration: underline; text-underline-offset: .25em; filter: none; }
+.state-badge { display: inline-flex; align-items: center; gap: .5rem; padding: .1875rem .75rem; border: 1px solid var(--onesa-border); border-radius: var(--robot-pill); background: var(--onesa-canvas); font-size: .8125rem; font-weight: 650; line-height: 1.4; }
+.state-badge::before { content: ""; flex: none; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; }
+[data-tone="active"] .state-badge::before { animation: robot-working 1.4s ease-in-out infinite alternate; }
+@keyframes robot-working { from { opacity: 1; } to { opacity: .35; } }
+
 /* Industrial inspection */
 .operator-shell #inspection { padding-top: clamp(1.5rem, 3vw, 2.5rem); }
 .mission-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: .75rem 1.5rem; }
@@ -259,9 +283,9 @@ label[id$="-identity-label"] input[type="checkbox"] { width: 24px; min-width: 24
 .scene-label { fill: var(--onesa-text); font: 700 18px var(--onesa-font-body); }
 .scene-small { fill: var(--onesa-muted); font: 550 14px var(--onesa-font-body); }
 .inspection-scene figcaption { padding: .875rem 1.25rem; font-size: .875rem; line-height: 1.55; color: var(--onesa-muted); border-top: 1px solid var(--robot-line); }
-.mission-empty { margin-top: 1.25rem; padding: clamp(1.25rem, 3vw, 2rem); border: 1px dashed var(--onesa-border); border-radius: var(--robot-card); }
+.mission-empty { padding: clamp(1.25rem, 3vw, 2rem); border: 1px dashed var(--onesa-border); border-radius: var(--robot-card); }
 .mission-empty p { margin: .5rem 0 0; }
-#mission-detail { display: grid; gap: 1.25rem; padding: 1.75rem 0 0; }
+#mission-detail { display: grid; gap: 1.25rem; }
 #mission-detail > * { min-width: 0; margin: 0; }
 #mission-detail button { justify-self: start; max-width: 100%; }
 #mission-reference { overflow-wrap: anywhere; }
@@ -319,7 +343,7 @@ th { color: var(--onesa-muted); font-size: .875rem; font-weight: 600; }
 .operator-help p, .operator-privacy p { margin: .25rem 0 .75rem; font-size: .9375rem; }
 
 /* Every jump target clears the sticky workspace bar. */
-.operator-shell :is(#inspection, #mission-records, #robot-skills, #mission-detail, #nvidia-library, #humanoid, #joint-tools, #administrator) { scroll-margin-top: 96px; }
+.operator-shell :is(#overview, #reset-form, #inspection, #inspection-scene, #mission-form, #mission-approval, #mission-records, #robot-skills, #mission-detail, #nvidia-library, #humanoid, #joint-tools, #administrator) { scroll-margin-top: var(--workspace-offset, 96px); }
 
 /* Explicit workspace foregrounds also cover browser table/caption defaults. */
 #mission-detail, #mission-records, #robot-skills, #joint-tools, .readings-wrap table, .readings-wrap caption { color: var(--onesa-text); }
@@ -329,12 +353,18 @@ th { color: var(--onesa-muted); font-size: .875rem; font-weight: 600; }
   .operator-shell :where(h1, h2, h3, p, label, dt, dd, summary, caption, td, th, li, legend, output, .onesa-lockup-word, .workspace-nav a, .nvidia-attribution a) { color: var(--onesa-text); }
   .operator-shell :where(.scope-note, .eyebrow, .field-help, .inspection-scene figcaption, .inspection-history span, .skill-grid article > p, footer, footer a, footer p) { color: var(--onesa-muted); }
   .operator-shell .step-complete { color: var(--onesa-accent); }
+  .operator-shell .overview-meta { color: var(--onesa-muted); }
 }
 @media (prefers-color-scheme: dark) {
   .operator-shell :where(h1, h2, h3, p, label, dt, dd, summary, caption, td, th, li, legend, output, .onesa-lockup-word, .workspace-nav a, .nvidia-attribution a) { color: var(--onesa-text); }
   .operator-shell :where(.scope-note, .eyebrow, .field-help, .inspection-scene figcaption, .inspection-history span, .skill-grid article > p, footer, footer a, footer p) { color: var(--onesa-muted); }
   .operator-shell .step-complete { color: var(--onesa-accent); }
+  .operator-shell .overview-meta { color: var(--onesa-muted); }
 }
+.operator-shell .state-badge { color: var(--onesa-text); }
+.operator-shell [data-tone="ready"] .state-badge { border-color: var(--onesa-success); background: var(--onesa-success-surface); color: var(--onesa-success); }
+.operator-shell [data-tone="active"] .state-badge { border-color: var(--onesa-info); background: var(--onesa-info-surface); color: var(--onesa-info); }
+.operator-shell [data-tone="attention"] .state-badge { border-color: var(--onesa-warning); background: var(--onesa-warning-surface); color: var(--onesa-warning); }
 .operator-shell #administrator dd, .operator-shell #administrator [role="status"] { color: var(--onesa-text); }
 .operator-shell #mission-error { color: var(--onesa-error); }
 .operator-shell #mission-approval[data-window="closing"] #mission-approval-timer { color: var(--onesa-warning); }
@@ -348,7 +378,8 @@ th { color: var(--onesa-muted); font-size: .875rem; font-weight: 600; }
   .mission-configuration { position: sticky; top: 5.5rem; }
 }
 @media (max-width: 1000px) {
-  .inspection-grid { grid-template-columns: minmax(0, 1fr); }
+  .inspection-grid, .overview-grid { grid-template-columns: minmax(0, 1fr); }
+  .overview-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .skill-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .operator-shell #reset-form { grid-template-columns: minmax(0, 1fr) auto; }
   .operator-shell #reset-form > label { grid-column: 1 / -1; }
@@ -370,8 +401,14 @@ th { color: var(--onesa-muted); font-size: .875rem; font-weight: 600; }
   dl, #mission-provenance { grid-template-columns: minmax(0, 1fr); gap: .125rem; }
   dd { margin-bottom: .75rem; }
   dd:last-child { margin-bottom: 0; }
-  .operator-shell :is(#inspection, #mission-records, #robot-skills, #mission-detail, #nvidia-library, #humanoid, #joint-tools, #administrator) { scroll-margin-top: 150px; }
+  .operator-shell { --workspace-offset: 150px; }
+  .overview-cards { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
+  /* Long words and wide button padding must not push content past the screen. */
+  .operator-shell summary, .operator-shell form { overflow-wrap: anywhere; }
+  .operator-shell form { grid-template-columns: minmax(0, 1fr); }
+  .operator-shell form button { padding-inline: 1rem; }
   /* The drawing shrinks to phone width, so its labels grow to stay readable. */
+  .inspection-scene svg { padding: .5rem 0; background: var(--onesa-surface); }
   .scene-small { font-size: 27px; }
   .scene-label { font-size: 30px; }
   .scene-position-label { display: none; }

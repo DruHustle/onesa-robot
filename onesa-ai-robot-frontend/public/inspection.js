@@ -1,4 +1,5 @@
 /** Mission views consume owned API records. Replay performs zero API requests. */
+import { createOverview } from "./overview.js";
 const $ = (id) => document.getElementById(id);
 const node = (tag, text, className) => {
   const value = document.createElement(tag);
@@ -93,6 +94,7 @@ export function createInspection(client, { run, notice }) {
     catalog = null,
     detail = null,
     status = null,
+    missions = [],
     context = null,
     reading = false,
     lastHistory = 0,
@@ -102,10 +104,20 @@ export function createInspection(client, { run, notice }) {
     frame = 0,
     replayTime = null,
     approvalSeen = null,
-    visible = true;
+    visible = true,
+    playWhenVisible = false;
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const openRecord = (id) =>
+    run(async () => {
+      await open(id);
+      $("mission-detail").scrollIntoView({ block: "start" });
+    }, "Recorded inspection opened.");
+  const overview = createOverview(client, { openRecord });
+  const showOverview = () => {
+    if (status) overview.update({ status, missions, detail, catalog });
+  };
   function pause() {
-    playing = false;
+    playing = playWhenVisible = false;
     cancelAnimationFrame(frame);
     $("replay-play").textContent = "Play replay";
   }
@@ -113,6 +125,7 @@ export function createInspection(client, { run, notice }) {
     epoch++;
     authenticated = false;
     catalog = detail = status = context = null;
+    missions = [];
     selected = "";
     reading = false;
     lastHistory = 0;
@@ -147,6 +160,7 @@ export function createInspection(client, { run, notice }) {
     ])
       $(id).replaceChildren();
     scene(0, null);
+    overview.reset();
   }
   function scene(position, time) {
     if (Number.isFinite(position)) {
@@ -192,9 +206,15 @@ export function createInspection(client, { run, notice }) {
     );
   }
   function play() {
-    if (!detail || motion.matches || document.hidden || !visible) return;
+    if (!detail || motion.matches || document.hidden) return;
     if (playing) {
       pause();
+      return;
+    }
+    // The controls sit below a long report. Bring the scene back before it moves.
+    if (!visible) {
+      playWhenVisible = true;
+      $("overview").scrollIntoView({ block: "start" });
       return;
     }
     playing = true;
@@ -257,9 +277,10 @@ export function createInspection(client, { run, notice }) {
     $("mission-outcome").dataset.outcome = record.outcome;
     $("mission-pending").textContent =
       record.outcome === "awaiting_approval"
-        ? client.authenticationMethod === "onesa"
-          ? "Review the steps and source context below. Confirm approval using your current Onesa MFA session."
-          : "Review the steps and source context below. Password confirmation is required."
+        ? client.approvalHint ||
+          (client.authenticationMethod === "onesa"
+            ? "Review the steps and source context below. Confirm approval using your current Onesa MFA session."
+            : "Review the steps and source context below. Password confirmation is required.")
         : record.outcome === "running"
           ? "Keep this page connected. Stop or cancel remains available."
           : record.outcome === "completed_findings"
@@ -405,6 +426,7 @@ export function createInspection(client, { run, notice }) {
         : "";
       replay();
     } else if (status) scene(status.position_radians, null);
+    showOverview();
   }
   async function loadCatalog(current) {
     const data = await client.missionCatalog();
@@ -474,6 +496,8 @@ export function createInspection(client, { run, notice }) {
     const list = await client.missions();
     if (current !== epoch || !authenticated) return;
     lastHistory = performance.now();
+    // The overview also renders after a failed read, so it only ever gets a list.
+    missions = Array.isArray(list.missions) ? list.missions : [];
     const signature = JSON.stringify(list.missions);
     if (signature === historySignature) return;
     historySignature = signature;
@@ -498,12 +522,7 @@ export function createInspection(client, { run, notice }) {
         button.setAttribute("aria-current", "true");
         li.classList.add("selected-run");
       }
-      button.addEventListener("click", () =>
-        run(async () => {
-          await open(item.id);
-          $("mission-detail").scrollIntoView({ block: "start" });
-        }, "Recorded inspection opened."),
-      );
+      button.addEventListener("click", () => openRecord(item.id));
       li.append(
         button,
         node("span", `${instant(item.created)} · ${plural(item.finding_count, "finding")} · ${item.id.slice(0, 8)}`),
@@ -622,7 +641,10 @@ export function createInspection(client, { run, notice }) {
         $("mission-approve-submit").disabled = true;
       }
     } finally {
-      if (current === epoch) reading = false;
+      if (current === epoch) {
+        reading = false;
+        showOverview();
+      }
     }
   }
   $("mission-form").addEventListener("submit", (event) => {
@@ -671,6 +693,10 @@ export function createInspection(client, { run, notice }) {
         if (current !== epoch || !authenticated) return;
         detail = value;
         render();
+        // The approved run moves in the scene above the form that was just used.
+        const watch = $("overview");
+        if (watch.getBoundingClientRect().top < 0)
+          watch.scrollIntoView({ block: "start" });
       },
       "Inspection running. Keep this page connected.",
       event.currentTarget,
@@ -747,8 +773,13 @@ export function createInspection(client, { run, notice }) {
     render();
   });
   const observer = new IntersectionObserver((entries) => {
-    visible = entries[0].isIntersecting;
-    if (!visible) pause();
+    visible = entries.at(-1).isIntersecting;
+    if (!visible) {
+      if (playing) pause();
+    } else if (playWhenVisible) {
+      playWhenVisible = false;
+      play();
+    }
   });
   observer.observe($("inspection-svg"));
   window.addEventListener("pagehide", pause);
@@ -765,6 +796,7 @@ export function createInspection(client, { run, notice }) {
       $("mission-submit").disabled = true;
       $("mission-approve-submit").disabled = true;
       $("mission-readiness").textContent = "Disconnected · observation stale";
+      overview.stale();
     },
     hasPending() {
       return detail && !terminal(detail.record);

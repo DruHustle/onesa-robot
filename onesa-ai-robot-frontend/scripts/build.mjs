@@ -2,7 +2,8 @@ import {cp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {packageAssets} from './nvidia-assets.mjs';
 import {robotLockup} from './brand-lockup.mjs';
-for(const path of ['server.mjs','public/app.js','public/inspection.js','public/humanoid.js','public/nvidia-library.js','public/nvidia-assets.js']) {const result=spawnSync(process.execPath,['--check',path],{stdio:'inherit'});if(result.status)process.exit(result.status);}
+import {demoModules,demoPage} from './demo-page.mjs';
+for(const path of ['server.mjs','public/app.js','public/inspection.js','public/overview.js','public/humanoid.js','public/nvidia-library.js','public/nvidia-assets.js','public/demo-app/client.js','public/demo-app/simulator.js','public/demo-app/reference.js','public/demo-app/page.js']) {const result=spawnSync(process.execPath,['--check',path],{stdio:'inherit'});if(result.status)process.exit(result.status);}
 const pages=await Promise.all(['index.html','console.html','privacy.html','404.html'].map(file=>readFile('public/'+file,'utf8')));
 const html=pages.join('\n');
 const company=JSON.parse(await readFile('public/company.json','utf8'));
@@ -23,9 +24,13 @@ const compile=spawnSync(process.execPath,['node_modules/typescript/bin/tsc','--n
 await cp('dist-types/client.js','public/client.js');
 await rm('dist',{recursive:true,force:true});await mkdir('dist',{recursive:true});await cp('public','dist',{recursive:true});
 await packageAssets();
+// The demo is the console page and its own modules beside a sample-data client. The
+// modules are copied unchanged, so only the client file they import differs.
+for(const file of demoModules)await cp('public/'+file,'dist/demo-app/'+file);
+await writeFile('dist/demo.html',demoPage(await readFile('public/console.html','utf8')));
 const registryBytes=await readFile('onesa-applications.json');
 if(createHash('sha256').update(registryBytes).digest('hex')!==manifest.applications.sha256)throw new Error('Application registry differs from pinned owner artifact');
 const registry=JSON.parse(registryBytes);
 const navigation=registry.applications.filter(application=>application.id!=='robot').map(application=>`<a href="${application.href}">${application.label} ↗</a>`).join('');
-for(const file of ['index.html','console.html','privacy.html','404.html']){const source=await readFile('dist/'+file,'utf8');await writeFile('dist/'+file,source.replace(/(<nav[^>]*data-onesa-applications[^>]*>)[\s\S]*?(<\/nav>)/g,`$1${navigation}$2`));}
+for(const file of ['index.html','console.html','demo.html','privacy.html','404.html']){const source=await readFile('dist/'+file,'utf8');await writeFile('dist/'+file,source.replace(/(<nav[^>]*data-onesa-applications[^>]*>)[\s\S]*?(<\/nav>)/g,`$1${navigation}$2`));}
 console.log('Built independent static simulation interface. Gateway hosting remains separate.');
