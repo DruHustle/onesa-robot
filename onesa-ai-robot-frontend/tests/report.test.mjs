@@ -65,8 +65,8 @@ test('interrupted, stopped, expired and running inspections never look finished'
   ['stopped after the comparison',await inspection('normal',{seconds:5,stop:true}),'Stopped before the end. There is no result.'],
   ['stopped after a finding',await inspection('threshold',{seconds:5,stop:true}),'Stopped before the end. There is no result.'],
   ['expired',await inspection('normal',{approve:false,seconds:16}),'Not carried out. There is no result.'],
-  ['running',await inspection('normal',{seconds:4}),'Still running. There is no result yet.'],
-  ['running after the comparison',await inspection('normal',{seconds:5}),'Still running. There is no result yet.'],
+  ['running',await inspection('normal',{seconds:4}),'Not finished. There is no result yet.'],
+  ['running after the comparison',await inspection('normal',{seconds:5}),'Not finished. There is no result yet.'],
   ['waiting',await inspection('normal',{approve:false,seconds:1}),'Waiting for approval. Nothing has run yet.'],
  ];
  for(const [name,detail,headline] of cases){
@@ -74,8 +74,14 @@ test('interrupted, stopped, expired and running inspections never look finished'
   notPassed(report,name);
   assert.equal(report.tone,'incomplete',name);
   assert.equal(report.headline,headline,name);
-  assert.ok(verdicts(report).every((value)=>/^(?:Not checked|No, )/.test(value)),`${name}: ${verdicts(report)}`);
+  assert.ok(verdicts(report).every((value)=>/^(?:Not checked: |No result$|No, )/.test(value)),`${name}: ${verdicts(report)}`);
+  // The readings can have been compared before the end, so no sentence denies it.
+  assert.doesNotMatch(text(report),/not compared|"Not checked"/,name);
+  if(!detail.record.findings.length)assert.equal(report.noFindings,/^(?:running|waiting)/.test(name)?'No finding has been recorded yet.':'No finding was recorded, but the inspection did not finish.',name);
  }
+ const compared=cases[2][1];
+ assert.ok(compared.record.events.some(({detail})=>detail==='compare_numeric'));
+ assert.deepEqual(verdicts(paper(compared)),['No result','No result','No result']);
  const expired=paper(cases[4][1]);
  assert.deepEqual(expired.facts.find(([name])=>name==='Approved by'),['Approved by','Nobody. This plan was not approved.']);
  assert.match(expired.facts.find(([name])=>name==='Date and time')[1],/^Not started\. Planned on /);
@@ -110,11 +116,42 @@ test('findings that only the real simulator records are explained too',async()=>
  const noSensor=report({kind:'missing',telemetry_index:1},({telemetry})=>{telemetry[1].value=null;});
  assert.deepEqual([noSensor.rows[1][2],verdicts(noSensor)[1]],['No reading','Yes, but not confirmed']);
  assert.match(noSensor.findings[0],/the machine sensor gave no usable value/);
+ const notUsable=report({kind:'missing',telemetry_index:1},({telemetry})=>{Object.assign(telemetry[1],{value:5.7,quality:'unknown',declared_freshness:'good',declared_connection:'disconnected'});});
+ assert.deepEqual([notUsable.rows[1][2],verdicts(notUsable)[1]],['5.700 bar (not usable)','Yes, but not confirmed']);
+ assert.match(notUsable.findings[0],/the machine sensor gave no usable value/);
  const sensorUnit=report({kind:'unit_mismatch',telemetry_index:1},({telemetry})=>{telemetry[1].unit='psi';});
  assert.deepEqual([verdicts(sensorUnit)[1],sensorUnit.findings[0]],['Not checked: wrong unit','Pressure came in psi instead of bar, so it was not checked.']);
  const low=report({kind:'threshold'},({observations})=>{observations[1].value=1.5;});
  assert.deepEqual([verdicts(low)[1],low.findings[0]],['No, below the limit','Pressure was 1.500 bar. The lowest allowed value is 2 bar.']);
  assert.equal(report({kind:'something_new'}).findings[0],'Pressure: Recorded explanation');
+});
+
+test('an imported value that cannot be relied on is marked before it is compared',async()=>{
+ const detail=await inspection('normal',{seconds:4,stop:true}),{telemetry,findings}=detail.record;
+ assert.deepEqual(findings,[]);
+ Object.assign(telemetry[0],{quality:'unknown',declared_freshness:'stale'});
+ Object.assign(telemetry[1],{quality:'unknown',declared_freshness:'good',declared_connection:'disconnected'});
+ Object.assign(telemetry[2],{value:null,quality:'unknown',declared_freshness:'stale'});
+ const values=paper(detail).rows.map((row)=>row[2]);
+ assert.match(values[0],/^4[56]\.\d{3} °C \(too old\)$/);
+ assert.match(values[1],/^3\.\d{3} bar \(not usable\)$/);
+ assert.equal(values[2],'No reading');
+});
+
+test('a plan that never ran is not described as a run that stopped',async()=>{
+ for(const approve of [false,true]){
+  const detail=await inspection('normal',{approve,seconds:1,stop:true});
+  // The service can also end a plan between its approval and its start.
+  detail.record.started_at=null;
+  for(const reason of [...Object.keys(interruptions),'a_reason_added_later']){
+   detail.record.events.at(-1).detail=reason;
+   const report=paper(detail);
+   assert.equal(report.headline,'Not carried out. There is no result.',reason);
+   assert.doesNotMatch(report.text,/the run|did not reach its end/,reason);
+  }
+  detail.record.events.at(-1).detail='process_restart';
+  assert.equal(paper(detail).text,'The plan was closed before anything ran.');
+ }
 });
 
 test('every report names the machine, the approver, the time zone and the simulation',async(t)=>{

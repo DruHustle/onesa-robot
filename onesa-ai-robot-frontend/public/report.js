@@ -16,6 +16,12 @@ const plain = (value) => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
 const amount = (value, unit) => `${value.toFixed(3)} ${unit}`;
+// A recorded value that could not be relied on is never shown like a good one.
+const shown = (item, old = false) =>
+  typeof item?.value === "number"
+    ? amount(item.value, item.unit) +
+      (old ? " (too old)" : item.quality === "good" ? "" : " (not usable)")
+    : "No reading";
 // A written month and a named time zone read the same in every country.
 const moment = (date) =>
   new Intl.DateTimeFormat("en-GB", {
@@ -34,8 +40,10 @@ const causesOnPaper = {
   approval_authority_lost:
     "The approval could no longer be verified, so the run stopped.",
 };
+// The recorded reasons that are also true of a plan that never ran.
+const withoutRun = new Set(["proposal_expired", "approval_expired", "operator_cancel"]);
 
-function result({ outcome, approved, passed, count, cause }) {
+function result({ outcome, started, passed, count, cause }) {
   if (passed)
     return {
       tone: "clear",
@@ -53,8 +61,9 @@ function result({ outcome, approved, passed, count, cause }) {
   if (outcome === "running")
     return {
       tone: "incomplete",
-      headline: "Still running. There is no result yet.",
-      text: "This page was printed before the inspection ended. Print it again afterwards.",
+      // Without contact the run can already be over, so nothing claims that it runs.
+      headline: "Not finished. There is no result yet.",
+      text: "Print this report again when the inspection has ended.",
     };
   if (outcome === "awaiting_approval")
     return {
@@ -62,12 +71,14 @@ function result({ outcome, approved, passed, count, cause }) {
       headline: "Waiting for approval. Nothing has run yet.",
       text: "This is a plan, not an inspection.",
     };
-  const text = cause || "The run did not reach its end.";
+  const text =
+    cause ||
+    (started ? "The run did not reach its end." : "The plan was closed before anything ran.");
   if (outcome === "failed")
     return { tone: "incomplete", headline: "Failed. There is no result.", text };
   return {
     tone: "incomplete",
-    headline: approved
+    headline: started
       ? "Stopped before the end. There is no result."
       : "Not carried out. There is no result.",
     text,
@@ -75,7 +86,8 @@ function result({ outcome, approved, passed, count, cause }) {
 }
 
 // The same order of checks as the recorded rules: a reading that could not be
-// assessed is never described as inside its limits.
+// assessed is never described as inside its limits. A run that ended early can already
+// have compared its readings, so its rows say that there is no result, not why.
 function inside(measure, observed, findings, complete) {
   const found = (kind) => findings.some((item) => item.kind === kind);
   if (typeof observed?.value !== "number" || observed.quality !== "good")
@@ -84,10 +96,10 @@ function inside(measure, observed, findings, complete) {
     return "Not checked: wrong unit";
   if (findings.some(({ kind, telemetry_index }) => kind === "stale" && telemetry_index === null))
     return "Not checked: reading too old";
-  if (!complete && !findings.length) return "Not checked";
+  if (!complete && !findings.length) return "No result";
   if (observed.value > measure.maximum) return "No, above the limit";
   if (observed.value < measure.minimum) return "No, below the limit";
-  if (!complete) return "Not checked";
+  if (!complete) return "No result";
   return findings.length ? "Yes, but not confirmed" : "Yes";
 }
 
@@ -137,13 +149,14 @@ export function paperReport(
     const observed = reading(observations, metric);
     const remote = reading(telemetry, metric);
     const flagged = findings.filter((item) => item.metric === metric);
-    const old = flagged.some(({ kind, telemetry_index }) => kind === "stale" && telemetry_index !== null);
-    const shown = (item) =>
-      typeof item?.value === "number" ? amount(item.value, item.unit) : "No reading";
+    // Stale is found by the comparison, or was already declared in an imported file.
+    const old =
+      remote?.declared_freshness === "stale" ||
+      flagged.some(({ kind, telemetry_index }) => kind === "stale" && telemetry_index !== null);
     return [
       plain(metric),
       shown(observed),
-      shown(remote) + (old ? " (too old)" : ""),
+      shown(remote, old),
       `${minimum} to ${maximum} ${unit}`,
       inside(measure, observed, flagged, complete),
     ];
@@ -164,10 +177,13 @@ export function paperReport(
     ],
     ...result({
       outcome,
-      approved: Boolean(approval),
+      started: Boolean(record.started_at),
       passed,
       count: findings.length,
-      cause: causesOnPaper[ending] || causes[ending],
+      cause:
+        record.started_at || withoutRun.has(ending)
+          ? causesOnPaper[ending] || causes[ending]
+          : "",
     }),
     facts: [
       ["Machine", asset.name],
@@ -204,7 +220,9 @@ export function paperReport(
       ? "Nothing to review."
       : complete
         ? "No finding was recorded."
-        : "The readings were not compared, because the inspection did not finish.",
+        : outcome === "running" || outcome === "awaiting_approval"
+          ? "No finding has been recorded yet."
+          : "No finding was recorded, but the inspection did not finish.",
     reference: [
       `Run ${id}`,
       `Plan fingerprint (SHA-256) ${record.plan_sha256}`,

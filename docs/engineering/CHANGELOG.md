@@ -15,7 +15,7 @@ The API, sign-in, approvals, Stop, the watchdog and the JSON export are unchange
 - Only a completed run with every reading inside its limits and no finding says so.
   Interrupted, stopped, expired, failed and running inspections say that there is no
   result. Missing, outdated and wrong-unit readings are named as not checked or not
-  confirmed.
+  confirmed, and a machine sensor value that cannot be relied on is marked.
 - Printing holds the page still, which would end supervision. The button therefore waits
   until a run or a humanoid motion has ended.
 - Returning to the console after another tab, or after a phone's print screen, opens the

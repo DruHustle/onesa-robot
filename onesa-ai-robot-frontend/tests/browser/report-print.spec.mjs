@@ -120,7 +120,7 @@ test('the browser’s own print command follows what is open',async({page})=>{
  expect(await visiblePage(page)).toEqual(['print-report']);
  const report=page.locator(sheet);
  await expect(report).toContainText('Stopped before the end. There is no result.');
- await expect(report.locator('tbody td:last-child')).toHaveText(['Not checked','Not checked','Not checked']);
+ await expect(report.locator('tbody td:last-child')).toHaveText(['No result','No result','No result']);
  await expect(report).not.toContainText('inside their limits');
  await page.emulateMedia({media:null});
  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
@@ -147,7 +147,7 @@ test('a run in progress is not interrupted by printing and never prints as finis
  await expect(page.locator('#notice')).toHaveText('A run is in progress. Print the report when it ends.');
  expect(await page.evaluate(()=>window.printed)).toEqual([]);
  const running=await page.evaluate(()=>{window.dispatchEvent(new Event('beforeprint'));const text=document.getElementById('print-report').textContent;window.dispatchEvent(new Event('afterprint'));return text;});
- expect(running).toContain('Still running. There is no result yet.');
+ expect(running).toContain('Not finished. There is no result yet.');
  expect(running).not.toContain('inside their limits');
  await expect(page.locator('#mission-outcome')).toHaveText('Completed · normal readings',{timeout:15000});
  await page.locator('#mission-print').click();
