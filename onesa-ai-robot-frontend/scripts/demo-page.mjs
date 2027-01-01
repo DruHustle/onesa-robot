@@ -8,7 +8,7 @@
  */
 
 /** Console modules copied unchanged into the demo folder. */
-export const demoModules = ['app.js', 'inspection.js', 'overview.js', 'humanoid.js'];
+export const demoModules = ['app.js', 'inspection.js', 'overview.js', 'report.js', 'humanoid.js'];
 
 // Only the packaged visual models may be fetched. The browser refuses any other
 // connection from this page, including every Robot API address, and any form post.

@@ -1,5 +1,6 @@
 /** Mission views consume owned API records. Replay performs zero API requests. */
 import { createOverview } from "./overview.js";
+import { createReportPrinter, paperReport } from "./report.js";
 const $ = (id) => document.getElementById(id);
 const node = (tag, text, className) => {
   const value = document.createElement(tag);
@@ -35,7 +36,7 @@ const tableNode = (tag, role, text = "") => {
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 // Plain-language causes for the backend's recorded interruption reasons. The
 // recorded event remains authoritative; unknown reasons keep the generic text.
-const interruptions = {
+export const interruptions = {
   proposal_expired:
     "The 15-second approval window closed before approval, so nothing ran.",
   approval_expired:
@@ -102,6 +103,8 @@ export function createInspection(client, { run, notice }) {
     lastActive = null,
     historySignature = "",
     selected = "",
+    returning = "",
+    humanoidMoving = false,
     playing = false,
     frame = 0,
     replayTime = null,
@@ -137,6 +140,19 @@ export function createInspection(client, { run, notice }) {
   const showOverview = () => {
     if (status) overview.update({ status, missions, tasks, detail, catalog });
   };
+  const scenarioName = (id) =>
+    catalog?.scenarios.find((item) => item.id === id)?.label || label(id);
+  // Paper shows the report this person has open. Without one it shows the page.
+  const printer = createReportPrinter(() =>
+    authenticated && detail && !$("mission-report").hidden
+      ? paperReport(detail, {
+          // Runs are listed only for the person who planned and approved them.
+          operator: client.operatorName,
+          scenario: scenarioName(detail.record.plan.scenario),
+          causes: interruptions,
+        })
+      : null,
+  );
   function pause() {
     playing = playWhenVisible = false;
     cancelAnimationFrame(frame);
@@ -149,12 +165,14 @@ export function createInspection(client, { run, notice }) {
     missions = [];
     tasks = [];
     replaying = false;
-    selected = "";
+    selected = returning = "";
+    humanoidMoving = false;
     reading = false;
     lastHistory = 0;
     lastActive = null;
     historySignature = "";
     pause();
+    printer.clear();
     $("mission-detail").hidden = true;
     $("mission-empty").hidden = false;
     $("mission-approval").hidden = true;
@@ -544,12 +562,9 @@ export function createInspection(client, { run, notice }) {
         : null;
     const items = list.missions.map((item) => {
       const li = document.createElement("li"),
-        scenarioLabel =
-          catalog?.scenarios.find((s) => s.id === item.scenario)?.label ||
-          label(item.scenario),
         button = node(
           "button",
-          `${item.asset} · ${scenarioLabel} · ${outcome[item.outcome]}`,
+          `${item.asset} · ${scenarioName(item.scenario)} · ${outcome[item.outcome]}`,
           "secondary",
         );
       button.type = "button";
@@ -576,7 +591,12 @@ export function createInspection(client, { run, notice }) {
       root.replaceChildren(...items.slice(0, 6), older);
     } else root.replaceChildren(...(items.length ? items : [node("li", "No inspection runs yet. Create your first supervised run above.")]));
     if (focused) root.querySelector(`[data-mission="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
-    if (!selected && list.missions.length) await open(list.missions[0].id);
+    if (!selected && list.missions.length) {
+      const { id } =
+        list.missions.find((item) => item.id === returning) || list.missions[0];
+      returning = "";
+      await open(id);
+    }
   }
   // Seconds since the plan was created. The server enforces the window; this
   // only guides the page. If this device's clock is clearly out of step with
@@ -767,6 +787,25 @@ export function createInspection(client, { run, notice }) {
         "Inspection cancelled; review the recorded result.",
       );
   });
+  // Some browsers inside other apps cannot print.
+  $("mission-print").hidden = typeof window.print !== "function";
+  $("mission-print").addEventListener("click", () => {
+    if (!detail) return;
+    // The print window holds this page still. Supervision would be lost, and the
+    // simulator would stop the work that is in progress. The record of this run can
+    // be finished a moment before the next status says so.
+    const ended = terminal(detail.record);
+    const busy = status?.active && !(ended && status.active_task === detail.id);
+    if (!ended || busy || (humanoidMoving && $("humanoid").open)) {
+      notice("A run is in progress. Print the report when it ends.");
+      return;
+    }
+    pause();
+    printer.print();
+  });
+  window.addEventListener("onesa:humanoid-observed", (event) => {
+    humanoidMoving = Boolean(event.detail.owns_active);
+  });
   $("mission-export").addEventListener("click", () => {
     const current = epoch,
       id = detail?.id;
@@ -847,7 +886,11 @@ export function createInspection(client, { run, notice }) {
     refresh,
     reset,
     authenticate() {
+      // A phone's print screen hides this page, like another tab does. Coming back
+      // reads everything again and keeps the run that was open.
+      const kept = selected;
       reset();
+      returning = kept;
       authenticated = true;
     },
     stale() {

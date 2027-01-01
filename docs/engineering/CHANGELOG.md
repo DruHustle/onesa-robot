@@ -1,5 +1,29 @@
 # Engineering changelog
 
+## 2027-01-01 — Printable inspection report — unreleased
+
+The API, sign-in, approvals, Stop, the watchdog and the JSON export are unchanged.
+
+**Report on paper**
+- An open inspection report has a button "Print or save as PDF", in the console and in the
+  demo. It prints one clean page: the machine, date and time with the time zone, who
+  approved it, each reading with its limits, the findings in plain words and the result.
+  A box says that it is a simulation with sample data and that no real machine was
+  inspected. A dark console prints the same dark text on white paper.
+- The browser's own print command gives the same page while a report is open, and the
+  normal page otherwise.
+- Only a completed run with every reading inside its limits and no finding says so.
+  Interrupted, stopped, expired, failed and running inspections say that there is no
+  result. Missing, outdated and wrong-unit readings are named as not checked or not
+  confirmed.
+- Printing holds the page still, which would end supervision. The button therefore waits
+  until a run or a humanoid motion has ended.
+- Returning to the console after another tab, or after a phone's print screen, opens the
+  run that was open before instead of the newest one.
+
+Release: frontend only. Publish the static files and `server.mjs` together, because an
+older server does not know `report.js` and the console would not start without it.
+
 ## 2027-01-01 — Realistic opening pictures — unreleased
 
 Pictures and their placement only. Headlines, buttons, the demo, the console and the

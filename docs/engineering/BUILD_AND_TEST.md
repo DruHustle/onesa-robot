@@ -349,6 +349,15 @@ page. The browser cases open it from the first page without a session, run an in
 to its report, use Stop, reset and a humanoid motion, reload, and confirm that a
 signed-in session and its workspace stay as they were.
 
+`tests/report.test.mjs` and `tests/browser/report-print.spec.mjs` cover the report on
+paper. The unit cases print every scenario and every early end and require that only a
+completed run without findings says that all readings are inside their limits. The
+browser cases check that only the report is on the paper, in dark text on white and
+inside A4 and US Letter, that the console keeps its focus, place, title and open run
+afterwards, that printing waits for a run in progress, and that nothing is left after
+sign-out. Chromium also writes real one-page PDFs. Tests cannot open a print window, so
+check the real one by hand in Chrome, Safari and on a phone before a release.
+
 `tests/browser/workflow-clarity.spec.mjs` checks the script-free 404 page in both
 appearances at 320 and 1440 pixels, the stated reason on a disabled plan button,
 the sticky console status, the approval countdown and its expiry explanation

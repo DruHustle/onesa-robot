@@ -326,6 +326,7 @@ label[id$="-identity-label"] input[type="checkbox"] { width: 24px; min-width: 24
 #mission-report > * { min-width: 0; margin: 0; }
 #mission-replay { display: grid; gap: 1rem; padding-top: .5rem; }
 #mission-replay > * { margin: 0; }
+.report-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .readings-wrap { overflow-x: auto; border: 1px solid var(--robot-line); border-radius: var(--robot-card); }
 table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
 caption { text-align: left; padding: .875rem 1.125rem; font-weight: 650; }
@@ -531,4 +532,40 @@ th { color: var(--onesa-muted); font-size: .875rem; font-weight: 600; }
   .architecture-overview, .pilot-panel { display: block; background: none; color: #000; }
   .pilot-panel p { color: #333; }
   footer { break-inside: avoid; }
+}
+
+/* One inspection report on paper instead of the console. report.js builds it from the
+   open run when printing starts. Colours are fixed, so a dark console prints the same. */
+#print-report { display: none; }
+@page report { margin: 15mm; }
+@media print {
+  .prints-report, .prints-report body { min-height: 0; margin: 0; background: #fff; color: #111; }
+  .prints-report body > :not(#print-report) { display: none !important; }
+  /* Reduced motion gives every change a short transition. Paper must not catch its start. */
+  .prints-report, .prints-report * { transition-property: none !important; }
+  .prints-report #print-report { display: block; page: report; font-size: 10.5pt; line-height: 1.45; overflow-wrap: anywhere; }
+  #print-report :is(h1, h2, p, dt, dd, th, td, li, strong, .onesa-lockup, .onesa-lockup-word, .onesa-lockup-product) { color: #111; }
+  #print-report :is(h1, h2, p, dl, dd, ul) { margin: 0; }
+  #print-report .onesa-lockup { font-size: 20pt; }
+  #print-report h1 { margin-top: 10pt; font-size: 18pt; line-height: 1.2; }
+  #print-report h2 { margin: 14pt 0 4pt; font-size: 12pt; letter-spacing: 0; break-after: avoid; }
+  #print-report .paper-simulation { margin-top: 8pt; padding: 6pt 9pt; border: 1pt solid #111; }
+  #print-report .paper-result { break-inside: avoid; }
+  #print-report .paper-result p { padding-left: 9pt; border-left: 3pt solid #8a4b00; }
+  #print-report .paper-result[data-tone="clear"] p { border-color: #11663a; }
+  #print-report .paper-headline { font-size: 13pt; font-weight: 700; }
+  #print-report dl { display: block; max-width: none; margin-top: 12pt; padding: 0; border: 0; font-size: inherit; }
+  #print-report dl > div { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 0 1em; padding: 2pt 0; break-inside: avoid; }
+  #print-report dt { font-weight: 400; color: #444; }
+  #print-report dd { font-weight: 600; }
+  #print-report table { font-size: 9.5pt; }
+  #print-report thead { display: table-header-group; }
+  #print-report tr { break-inside: avoid; }
+  #print-report :is(th, td) { padding: 4pt 6pt 4pt 0; border-top: 0; border-bottom: .5pt solid #777; vertical-align: top; overflow-wrap: break-word; }
+  #print-report thead th { color: #444; font-size: 9pt; }
+  #print-report tbody :is(th, td:last-child) { color: #111; font-size: inherit; font-weight: 650; }
+  #print-report ul { padding-left: 1.2em; }
+  #print-report li { break-inside: avoid; }
+  #print-report .paper-reference { margin-top: 16pt; padding: 6pt 0 0; border-top: .5pt solid #777; break-inside: avoid; }
+  #print-report .paper-reference p { color: #444; font-size: 8pt; }
 }
