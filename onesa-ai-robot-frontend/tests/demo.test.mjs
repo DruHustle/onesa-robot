@@ -92,7 +92,7 @@ test('an approved inspection moves, completes its five steps and reports',async(
  const before=(await call(api+'status')).position_radians;
  await state.supervise(2);
  const during=await call(api+'status');
- assert.equal(during.active_task,plan.id);
+ assert.equal(during.active_task,plan.id);assert.equal(during.active,true);
  assert.ok(during.position_radians>before&&during.position_radians<.1);
  await state.supervise(4.5);
  const done=await call(api+'missions/'+plan.id);
@@ -117,7 +117,7 @@ test('approval expires, lost supervision stops the robot and nothing resumes aft
  await assert.rejects(lost.call(api+'missions',mission()),/Reset it first/);
  await lost.call(api+'reset',{confirmed:true});
  const status=await lost.call(api+'status');
- assert.deepEqual([status.stopped,status.active_task],[false,null]);
+ assert.deepEqual([status.stopped,status.active_task,status.active],[false,null,false]);
 });
 
 test('interrupted and stopped inspections end without a completed result',async()=>{
@@ -200,6 +200,9 @@ test('the overview names the live or waiting inspection while an older record is
  assert.equal(text('old',older,[]),'Inspecting Pump P-101');
  // A joint movement and another operator's inspection look the same from here.
  assert.equal(text('unlisted',older),'A simulation is running');
+ // A viewer gets no ID for another person's work, and still sees that something runs.
+ assert.deepEqual([{stopped:false,active_task:null,active:true}].map(status=>robotCard(status,{detail:older,missions:list('running')}).text),['A simulation is running']);
+ assert.equal(humanoidCard({mode:'simulation',physical_actuation:false,stopped:false,active_command:null,active:true}).state,'Moving');
 });
 
 test('a plan that never ran, a cancelled run and a Stop need no attention',()=>{

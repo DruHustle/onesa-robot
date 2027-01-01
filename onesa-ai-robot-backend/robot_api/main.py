@@ -249,6 +249,20 @@ class IdentitySession:
     renewal: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
 
 
+# The sign-in policy refuses with one of these exact sentences. They only select a
+# fixed outcome; provider text is never shown, logged or placed in an address.
+SIGN_IN_REFUSALS: dict[str, Literal["email", "access"]] = {
+    "Onesa email verification is required.": "email",
+    "Onesa access is unavailable for this application.": "access",
+}
+
+
+def sign_in_refusal(request: Request) -> Literal["email", "access"] | None:
+    if request.query_params.get("error") != "access_denied":
+        return None
+    return SIGN_IN_REFUSALS.get(request.query_params.get("error_description", ""))
+
+
 # Renew a managed access token this many seconds before it expires.
 RENEW_BEFORE_SECONDS = 60
 
@@ -326,7 +340,12 @@ class StatusResponse(BaseModel):
     stopped: bool
     position_radians: float
     operator: str
-    active_task: str | None
+    active_task: str | None = Field(
+        description="Running task ID. A viewer only receives the ID of their own task.",
+    )
+    active: bool = Field(
+        description="A task is running, also when its ID is withheld from a viewer.",
+    )
     capabilities: Capabilities
     sampled_at: float
     deployment_environment: Literal["local", "staging", "production"]
@@ -1296,8 +1315,11 @@ def create_app(
             return result
         # Stop takes effect after local session/CSRF validation, before any identity
         # network wait. Its independent watchdog also continues during that wait.
+        # The session's last verified role decides here, so an operator's Stop never
+        # waits. A viewer cannot stop other people's work: the recheck refuses it.
         if request.url.path == "/api/v1/stop":
-            sim.cancel("operator_stop", stop=True)
+            if identity_role(linked.principal) != "viewer":
+                sim.cancel("operator_stop", stop=True)
         elif request.url.path == "/api/v1/admin/physical-operation/block":
             if identity_role(linked.principal) == "administrator":
                 sim.block_physical_permission()
@@ -1360,7 +1382,6 @@ def create_app(
             not in (
                 "/api/v1/auth/logout",
                 "/api/v1/auth/identity/start",
-                "/api/v1/stop",
                 "/api/v1/heartbeat",
             )
         ):
@@ -1467,6 +1488,8 @@ def create_app(
 
     @app.get("/api/v1/edge/audit")
     async def edge_audit(request: Request, operator: Operator):
+        if role(operator) == "viewer":
+            raise HTTPException(403, "Operator access is required for the edge audit")
         return {"events": list(request.app.state.edge.audit), "retention": "bounded-process-memory"}
 
     @app.get("/api/v1/health")
@@ -1622,7 +1645,7 @@ def create_app(
             params = {"state": state_value}
             code = request.query_params.get("code", "")
             if "error" in request.query_params or not code or len(code) > 4096:
-                params["error"] = "cancelled"
+                params["error"] = sign_in_refusal(request) or "cancelled"
             else:
                 params["code"] = code
             return RedirectResponse(
@@ -1657,11 +1680,12 @@ def create_app(
             response.headers["location"] = "/console?identity=failed"
             return response
         if request.query_params.get("error") == "access_denied":
-            # The provider refused this application for the account (no Robot
-            # grant or an unverified email). Consume the transaction and show
-            # the fixed access outcome instead of a retry that repeats the refusal.
+            # The provider refused this application for the account, or the person
+            # cancelled. Consume the transaction and show the fixed outcome: confirm
+            # the email address, request access, or start again.
             del sim.identity_flows[token_hash(state_value)]
-            response.headers["location"] = "/console?identity=access"
+            refusal = sign_in_refusal(request) or "failed"
+            response.headers["location"] = "/console?identity=" + refusal
             return response
         if "error" in request.query_params:
             response.headers["location"] = "/console?identity=failed"
@@ -1886,13 +1910,24 @@ def create_app(
     @app.get("/api/v1/status", response_model=StatusResponse)
     async def status(request: Request, operator: Operator):
         sim = state(request)
+        active_task = sim.active["id"] if sim.active else None
+        if (
+            active_task
+            and role(operator) == "viewer"
+            and sim.db.execute(
+                "SELECT 1 FROM tasks WHERE id=? AND owner=?", (active_task, operator["name"])
+            ).fetchone()
+            is None
+        ):
+            active_task = None
         return {
             "mode": "simulation",
             "physical_actuation": False,
             "stopped": sim.stopped,
             "position_radians": sim.position,
             "operator": operator.get("display_name", operator["name"]),
-            "active_task": sim.active["id"] if sim.active else None,
+            "active_task": active_task,
+            "active": sim.active is not None,
             "sampled_at": time.time(),
             "deployment_environment": config.deployment_environment,
             "capabilities": {
@@ -2296,6 +2331,14 @@ def create_app(
                     ]
                 }
             )
+            running = sim.humanoid.active
+            if (
+                running
+                and role(operator) == "viewer"
+                and sim.identity_humanoid_owners.get(running.plan.request.command_id)
+                != operator["name"]
+            ):
+                observed = observed.model_copy(update={"active_command": None})
         return observed
 
     def trim_humanoid_owners(sim: State) -> None:

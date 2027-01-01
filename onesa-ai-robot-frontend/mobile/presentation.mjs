@@ -11,10 +11,14 @@ export const palettes = {
     error:'#FFB4AB', errorSurface:'#3A1D1C', success:'#8FE3B5', successSurface:'#12332A'},
 };
 
+// A viewer is told that another person's task runs, without its ID. An API without
+// this field always sends the ID.
+const isRunning = status => status.active ?? Boolean(status.active_task);
+
 export function simulatorTitle({available, observation}) {
   if (!available || !observation) return 'Observation unavailable';
   if (observation.status.stopped) return 'Simulator stopped';
-  return observation.status.active_task ? 'Observing running simulation' : 'Simulator ready';
+  return isRunning(observation.status) ? 'Observing running simulation' : 'Simulator ready';
 }
 
 export function simulatorHint({available, observation, account, canReset}) {
@@ -23,8 +27,9 @@ export function simulatorHint({available, observation, account, canReset}) {
   if (observation.status.stopped) return viewer ? 'An operator can reset it. Earlier tasks never resume.'
     : canReset ? 'Reset the Stop to run another check. Earlier tasks never resume.'
     : 'Reset is available once every task has ended.';
-  if (observation.status.active_task) return 'Keep the app open. A task without supervision stops by itself.';
-  if (viewer) return 'Your role can observe and stop the simulator.';
+  if (viewer) return isRunning(observation.status) ? 'An operator is running a check. You can watch it here.'
+    : 'You can watch the simulator here. An operator runs the checks.';
+  if (isRunning(observation.status)) return 'Keep the app open. A task without supervision stops by itself.';
   return 'Propose a check, review it, then approve it.';
 }
 

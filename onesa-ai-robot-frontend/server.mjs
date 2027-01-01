@@ -54,8 +54,8 @@ export async function handler(req, res) {
       if (response.status >= 300 && response.status < 400) {
         const location=response.headers.get('location');
         const mobile = identityCallback && req.method === 'GET' && response.status === 303 &&
-          /^onesarobot:\/\/account\/callback\?state=native_[a-zA-Z0-9_-]{43}&(?:code=[^&#]+|error=cancelled)$/.test(location || '');
-        if(mobile || (identityCallback&&response.status===303&&['/console','/console?identity=failed','/console?identity=access','/console?identity=unavailable'].includes(location))){
+          /^onesarobot:\/\/account\/callback\?state=native_[a-zA-Z0-9_-]{43}&(?:code=[^&#]+|error=(?:cancelled|email|access))$/.test(location || '');
+        if(mobile || (identityCallback&&response.status===303&&['/console','/console?identity=failed','/console?identity=access','/console?identity=email','/console?identity=unavailable'].includes(location))){
           if(cookies.length)res.setHeader('Set-Cookie',cookies);
           res.writeHead(303,{Location:location}).end();return;
         }

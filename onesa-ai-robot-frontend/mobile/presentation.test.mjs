@@ -33,6 +33,20 @@ test('the simulator state is never shown as ready without a current observation'
   assert.equal(simulatorTitle({available:true, observation:{status}}), 'Simulator ready');
   assert.equal(simulatorTitle({available:true, observation:{status:{...status, stopped:true}}}), 'Simulator stopped');
   assert.equal(simulatorTitle({available:true, observation:{status:{...status, active_task:'id'}}}), 'Observing running simulation');
+  // The server withholds another person's task ID from a viewer; the run still shows.
+  assert.equal(simulatorTitle({available:true, observation:{status:{...status, active:true}}}), 'Observing running simulation');
+});
+
+test('a viewer is told what to expect and never offered Stop', async () => {
+  const hint = (status, role = 'viewer') => simulatorHint({available:true, observation:{status}, account:{role}});
+  assert.equal(hint({stopped:false, active_task:null, active:false}), 'You can watch the simulator here. An operator runs the checks.');
+  assert.equal(hint({stopped:false, active_task:null, active:true}), 'An operator is running a check. You can watch it here.');
+  assert.match(hint({stopped:false, active_task:'id', active:true}, 'operator'), /^Keep the app open\./);
+  for (const status of [{stopped:true, active_task:null}, {stopped:false, active_task:null}, {stopped:false, active_task:'id'}])
+    assert.doesNotMatch(hint(status), /\bstop\b/i);
+  const app = await readFile(new URL('./App.jsx', import.meta.url), 'utf8');
+  assert.match(app, /\{!viewer && <View style=\{\[styles\.stopBar/);
+  assert.match(app, /\{viewer && <Card colors=\{colors\}>[\s\S]{0,600}Open the demo[\s\S]{0,200}Request access/);
 });
 
 test('task labels are plain words and never invent an outcome', () => {

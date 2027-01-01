@@ -54,6 +54,20 @@ for (const [scenario, value] of Object.entries({correct:CALLBACK+'?state='+state
   });
 }
 
+test('a refused system-browser return shows fixed words for known codes only', async () => {
+  const outcome = async query => {
+    const api = async path => { assert.equal(path, AUTH+'/start'); return {authorize_url:url}; };
+    try { await signIn(async () => ({type:'success', url:CALLBACK+query}), api); }
+    catch (error) { return error.message; }
+  };
+  assert.equal(await outcome('?state='+state+'&error=email'), 'Confirm your email address first. Open the link in our email, then sign in again.');
+  assert.match(await outcome('?state='+state+'&error=access'), /^Your Onesa account cannot use Robot yet\./);
+  for (const query of ['?state='+state+'&error=cancelled', '?state='+state+'&error=toString', '?state=wrong&error=email',
+    '?state='+state+'&error=email&error=access']) {
+    assert.equal(await outcome(query), 'Sign-in could not be confirmed. Start again.');
+  }
+});
+
 test('native sign-in supports same-account MFA step-up', async () => {
   const state = 'native_' + 'B'.repeat(43);
   const url = 'https://auth.onesa.eu/authorize?state=' + state +

@@ -151,7 +151,12 @@ class Observation(Strict):
     revision: int
     positions: dict[str, float]
     velocities: dict[str, float]
-    active_command: str | None
+    active_command: str | None = Field(
+        description="Running command ID. A viewer only receives the ID of their own command.",
+    )
+    active: bool = Field(
+        description="A motion is running, also when its command ID is withheld from a viewer.",
+    )
     owns_active: bool
     pending: MotionPlan | None
     history: list[MotionPlan]
@@ -361,6 +366,7 @@ class Humanoid:
             positions=self._actuator_frame(),
             velocities=self.velocities.copy(),
             active_command=str(self.active.plan.request.command_id) if self.active else None,
+            active=self.active is not None,
             owns_active=self.active is not None and self.active.owner == owner,
             pending=self.pending[1] if self.pending and self.pending[0] == owner else None,
             history=list(self.history),

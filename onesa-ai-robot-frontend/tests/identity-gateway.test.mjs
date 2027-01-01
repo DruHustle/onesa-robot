@@ -34,8 +34,11 @@ test('identity callbacks retain only bound state cookies, query keys and local r
   assert.equal((await fetch(origin+callback,{headers,redirect:'manual'})).status,502);
   redirect='//attacker.example/steal';
   assert.equal((await fetch(origin+callback,{headers,redirect:'manual'})).status,502);
-  redirect='/console?identity=access';
-  assert.equal((await fetch(origin+callback,{headers,redirect:'manual'})).headers.get('location'),redirect);
+  const native='onesarobot://account/callback?state=native_'+'s'.repeat(43);
+  for(redirect of ['/console?identity=access','/console?identity=email',native+'&error=cancelled',native+'&error=email',native+'&error=access'])
+   assert.equal((await fetch(origin+callback,{headers,redirect:'manual'})).headers.get('location'),redirect);
+  for(redirect of ['/console?identity=other','/console?identity=email&error_description=private',native+'&error=other',native+'&error=email&error_description=private'])
+   assert.equal((await fetch(origin+callback,{headers,redirect:'manual'})).status,502);
   const ordinary=await fetch(origin+'/api/v1/status',{headers});
   assert.equal(ordinary.status,200);assert.equal(ordinary.headers.getSetCookie().length,1);
   assert.equal(received.headers.cookie,'robot_session=synthetic');

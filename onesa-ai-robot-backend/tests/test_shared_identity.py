@@ -238,27 +238,51 @@ def test_callback_is_browser_bound_and_exact(environment, failure):
     assert client.get("/api/v1/auth/me").status_code == 401
 
 
+REFUSALS = [
+    ("Onesa email verification is required.", "email"),
+    ("Onesa access is unavailable for this application.", "access"),
+    # A cancel, a changed sentence or no sentence never claims a reason.
+    ("User cancelled private-provider-detail", None),
+    ("onesa email verification is required.", None),
+    (None, None),
+]
+
+
+def refuse(client, state, description):
+    params = [("error", "access_denied"), ("state", state)]
+    if description is not None:
+        params.append(("error_description", description))
+    return client.get("/api/v1/auth/identity/callback", params=params, follow_redirects=False)
+
+
 @pytest.mark.parametrize("bound", [True, False])
-def test_provider_access_refusal_reports_access_without_exchange(environment, bound):
+@pytest.mark.parametrize("description, outcome", REFUSALS)
+def test_provider_refusal_reports_a_fixed_outcome_without_exchange(
+    environment, bound, description, outcome
+):
     app, client, issuer, _ = environment
     state = start(client)["state"][0]
     if not bound:
         client.cookies.set("robot_identity", "wrong", path="/api/v1/auth/identity")
-    response = client.get(
-        "/api/v1/auth/identity/callback",
-        params=[
-            ("error", "access_denied"),
-            ("error_description", "Onesa access is unavailable for this application."),
-            ("state", state),
-        ],
-        follow_redirects=False,
-    )
+    response = refuse(client, state, description)
     assert response.status_code == 303
-    expected = "/console?identity=access" if bound else "/console?identity=failed"
-    assert response.headers["location"] == expected
+    expected = outcome if bound and outcome else "failed"
+    assert response.headers["location"] == "/console?identity=" + expected
     assert not issuer.exchanges
     assert bool(app.state.sim.identity_flows) is not bound
     assert client.get("/api/v1/auth/me").status_code == 401
+
+
+@pytest.mark.parametrize("description, outcome", REFUSALS)
+def test_native_refusal_returns_only_a_fixed_code(environment, description, outcome):
+    _, client, issuer, _ = environment
+    state = start(client, mobile=True)["state"][0]
+    response = refuse(client, state, description)
+    assert response.status_code == 303
+    assert response.headers["location"] == (
+        f"onesarobot://account/callback?state={state}&error={outcome or 'cancelled'}"
+    )
+    assert not issuer.exchanges
 
 
 def test_consumed_callback_cannot_create_a_second_session(environment):
@@ -387,7 +411,126 @@ def test_viewer_reads_but_cannot_operate_or_administer(environment):
     assert client.post("/api/v1/reset", json={"confirmed": True}).status_code == 403
     assert client.post("/api/v1/tasks", json=proposal()).status_code == 403
     assert client.get("/api/v1/admin/physical-operation").status_code == 403
+    assert client.post("/api/v1/stop").status_code == 403
+    assert client.get("/api/v1/edge/audit").status_code == 403
+
+
+@pytest.mark.parametrize("role", ["operator", "administrator"])
+def test_edge_audit_stays_available_to_people_who_operate(environment, role):
+    _, client, issuer, _ = environment
+    sign_in(client, issuer, person(role=role))
+    assert client.get("/api/v1/edge/audit").status_code == 200
+
+
+def running_work(app, client, kind):
+    """Start work that outlasts the test; supervision is not under test here."""
+    assert client.post("/api/v1/reset", json={"confirmed": True}).status_code == 200
+    if kind == "task":
+        created = client.post("/api/v1/tasks", json={**proposal(), "duration_seconds": 10})
+        identifier = created.json()["id"]
+        path, body = f"/api/v1/tasks/{identifier}/approve", {"confirmed": True}
+    else:
+        identifier = str(uuid4())
+        created = client.post(
+            "/api/v1/humanoid/proposals",
+            json={
+                "command_id": identifier,
+                "issued_at": time.time(),
+                "duration_seconds": 30,
+                "targets": {"head_yaw": 0.1},
+            },
+        )
+        path = f"/api/v1/humanoid/proposals/{identifier}/approve"
+        body = {"confirmed": True, "expected_plan_sha256": created.json()["plan_sha256"]}
+    approved = client.post(path, json=body)
+    assert approved.status_code == 200, approved.text
+
+    def supervise():
+        if kind == "task":
+            app.state.sim.active["heartbeat"] += 3600
+        else:
+            app.state.sim.humanoid.active.heartbeat += 3600
+
+    client.portal.call(supervise)
+    return identifier
+
+
+def working(app, client):
+    sim = app.state.sim
+    return client.portal.call(lambda: not sim.stopped and bool(sim.active or sim.humanoid.active))
+
+
+@pytest.mark.parametrize("kind", ["task", "humanoid"])
+def test_viewer_cannot_stop_or_identify_another_persons_work(environment, kind):
+    app, client, issuer, _ = environment
+    operator = person()
+    csrf = sign_in(client, issuer, operator)["csrf"]
+    cookie = client.cookies.get("robot_session")
+    identifier = running_work(app, client, kind)
+    epoch = app.state.sim.stop_epoch
+    client.cookies.clear()
+    sign_in(client, issuer, person(role="viewer"))
+
+    assert client.post("/api/v1/stop").status_code == 403
+    cancelled = client.post(f"/api/v1/tasks/{identifier}/cancel")
+    assert cancelled.status_code == 403
+    assert working(app, client) and app.state.sim.stop_epoch == epoch
+
+    # The viewer sees that the shared simulator works, never whose command it is.
+    status = client.get("/api/v1/status").json()
+    humanoid = client.get("/api/v1/humanoid/state").json()
+    assert status["active"] is (kind == "task") and status["active_task"] is None
+    assert humanoid["active"] is (kind == "humanoid") and humanoid["active_command"] is None
+    assert not humanoid["owns_active"] and identifier not in str([status, humanoid])
+
+    client.cookies.clear()
+    client.cookies.set("robot_session", cookie, path="/api/v1")
+    client.headers["X-CSRF-Token"] = csrf
+    status = client.get("/api/v1/status").json()
+    humanoid = client.get("/api/v1/humanoid/state").json()
+    assert identifier in (status["active_task"], humanoid["active_command"])
     assert client.post("/api/v1/stop").status_code == 200
+    assert not working(app, client) and app.state.sim.stop_epoch > epoch
+    status = client.get("/api/v1/status").json()
+    assert status["stopped"] and not status["active"] and status["active_task"] is None
+
+
+@pytest.mark.parametrize("role", ["viewer", "operator", "administrator"])
+@pytest.mark.parametrize("recheck", ["unavailable", "refused"])
+def test_early_stop_follows_the_session_role_when_the_recheck_fails(environment, role, recheck):
+    app, client, issuer, _ = environment
+    principal = person(role=role)
+    sign_in(client, issuer, principal)
+    client.portal.call(lambda: app.state.sim.db.execute("UPDATE safety SET stopped=0"))
+    if recheck == "unavailable":
+        issuer.unavailable = True
+    else:
+        issuer.tokens.clear()
+    response = client.post("/api/v1/stop")
+    assert response.status_code == (503 if recheck == "unavailable" else 401)
+    assert client.portal.call(lambda: app.state.sim.stopped) is (role != "viewer")
+
+
+def test_stop_uses_the_role_confirmed_by_the_recheck(environment):
+    app, client, issuer, _ = environment
+    principal = person(role="viewer")
+    sign_in(client, issuer, principal)
+
+    def become(role):
+        client.portal.call(lambda: app.state.sim.db.execute("UPDATE safety SET stopped=0"))
+        for token in issuer.tokens:
+            issuer.tokens[token] = replace(principal, product_roles={"robot": role})
+
+    become("operator")
+    assert client.post("/api/v1/stop").status_code == 200
+    assert client.portal.call(lambda: app.state.sim.stopped)
+    # A Stop sent before Robot learns of a demotion still fails on the safe side.
+    become("viewer")
+    assert client.post("/api/v1/stop").status_code == 403
+    assert client.portal.call(lambda: app.state.sim.stopped)
+    become("viewer")
+    assert client.post("/api/v1/stop").status_code == 403
+    assert not client.portal.call(lambda: app.state.sim.stopped)
 
 
 def test_humanoid_history_belongs_to_stable_subject_and_never_shared_email(environment):
@@ -624,11 +767,13 @@ def test_expired_central_grant_does_not_claim_global_signout(environment):
     assert client.get("/api/v1/auth/me").status_code == 401
 
 
-def test_stop_takes_effect_before_waiting_for_central_identity(environment, monkeypatch):
+@pytest.mark.parametrize("role", ["viewer", "operator", "administrator"])
+def test_stop_takes_effect_before_waiting_for_central_identity(environment, monkeypatch, role):
     app, client, issuer, _ = environment
-    sign_in(client, issuer, person())
-    assert client.post("/api/v1/reset", json={"confirmed": True}).status_code == 200
+    sign_in(client, issuer, person(role=role))
+    client.portal.call(lambda: app.state.sim.db.execute("UPDATE safety SET stopped=0"))
     assert not client.portal.call(lambda: app.state.sim.stopped)
+    operates = role != "viewer"
     entered, release = threading.Event(), threading.Event()
 
     def waiting(config, token):
@@ -640,9 +785,10 @@ def test_stop_takes_effect_before_waiting_for_central_identity(environment, monk
     with ThreadPoolExecutor(max_workers=1) as pool:
         response = pool.submit(client.post, "/api/v1/stop")
         assert entered.wait(5)
-        assert client.portal.call(lambda: app.state.sim.stopped)
+        assert client.portal.call(lambda: app.state.sim.stopped) is operates
         release.set()
-        assert response.result(timeout=5).status_code == 200
+        assert response.result(timeout=5).status_code == (200 if operates else 403)
+    assert client.portal.call(lambda: app.state.sim.stopped) is operates
 
 
 def test_identity_mode_preserves_hardware_and_callback_configuration_boundaries(environment):

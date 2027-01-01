@@ -26,6 +26,11 @@ export const CALLBACK = 'onesarobot://account/callback';
 export const AUTH = '/auth/identity';
 export const PRODUCT = 'robot';
 const REQUEST_TIMEOUT_MS = 10000;
+// Fixed outcomes from Robot's own callback, in the web console's words.
+const REFUSED = {
+  email:'Confirm your email address first. Open the link in our email, then sign in again.',
+  access:'Your Onesa account cannot use Robot yet. Verify your email, or request Robot access from account settings.',
+};
 
 export async function call(path, {method = 'GET', body, csrf} = {}) {
   // Each request owns its deadline and cancellation. A pending proposal cannot
@@ -146,9 +151,12 @@ export async function signIn(openBrowser, api = call, {stepUp = false, csrf} = {
   const result = await openBrowser(url.href, CALLBACK);
   if (result.type !== 'success') throw Error('Sign-in cancelled.');
   const back = new URL(result.url);
-  if (back.protocol + '//' + back.host + back.pathname !== CALLBACK || back.username || back.password || back.hash ||
-      back.searchParams.getAll('state').length !== 1 || back.searchParams.get('state') !== state ||
-      back.searchParams.getAll('code').length !== 1 || !back.searchParams.get('code') ||
+  const bound = back.protocol + '//' + back.host + back.pathname === CALLBACK && !back.username && !back.password && !back.hash &&
+    back.searchParams.getAll('state').length === 1 && back.searchParams.get('state') === state;
+  if (bound && back.searchParams.getAll('error').length === 1 && Object.hasOwn(REFUSED, back.searchParams.get('error'))) {
+    throw Error(REFUSED[back.searchParams.get('error')]);
+  }
+  if (!bound || back.searchParams.getAll('code').length !== 1 || !back.searchParams.get('code') ||
       back.searchParams.has('error')) throw Error('Sign-in could not be confirmed. Start again.');
   try {
     return await api(AUTH + '/mobile/exchange', {method:'POST',body:{state, code:back.searchParams.get('code')}});

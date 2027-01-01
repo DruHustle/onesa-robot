@@ -36,7 +36,7 @@ function draw(positions) {
 }
 function controls() {
   const available=Boolean(model&&observation?.connection==='simulated_actuators'&&!busy&&!stopping&&!haltRequired&&!document.hidden&&client.canConfirm());
-  const occupied=Boolean(observation?.pending||observation?.active_command);
+  const occupied=Boolean(observation?.pending||observation?.active||observation?.active_command);
   $('humanoid-propose').disabled=!available||occupied||observation.stopped;
   $('humanoid-approve').disabled=!available||!observation?.pending||observation.stopped;
   $('humanoid-approval').hidden=!observation?.pending;
@@ -115,13 +115,13 @@ async function refresh(force=false) {
     if(!supervising)haltRequired=false;
     draw(value.positions);review(value.pending);
     const faultStatus = value.stopped ? 'Stopped · Simulated actuator fault · process recovery required' : 'Simulated actuator fault · process recovery required';
-    $('humanoid-state').textContent=haltRequired?'Stop acknowledgement is unavailable; heartbeat paused. Use Stop and verify the result.':value.connection==='simulator_fault'?faultStatus:value.stopped?'Stopped · confirm a reset above before proposing motion':value.active_command?'Coordinated motion running · simulated actuators':value.pending?'Proposal ready for review · expires after 15 seconds':value.history.at(-1)?`${value.history.at(-1).state} · ${label(value.history.at(-1).reason)}`:'33 simulated actuators ready';
+    $('humanoid-state').textContent=haltRequired?'Stop acknowledgement is unavailable; heartbeat paused. Use Stop and verify the result.':value.connection==='simulator_fault'?faultStatus:value.stopped?client.canOperate?'Stopped · confirm a reset above before proposing motion':'Stopped · an operator can reset it':value.active||value.active_command?'Coordinated motion running · simulated actuators':value.pending?'Proposal ready for review · expires after 15 seconds':value.history.at(-1)?`${value.history.at(-1).state} · ${label(value.history.at(-1).reason)}`:'33 simulated actuators ready';
     controls();
   } catch(error) {
     if(current!==epoch)return;
     if(supervising)haltRequired=true;
     observation=null;$('humanoid-links').replaceChildren();review(null);controls();
-    $('humanoid-state').textContent='Telemetry unavailable; heartbeat paused. Stop remains available.';
+    $('humanoid-state').textContent=client.canOperate?'Telemetry unavailable; heartbeat paused. Stop remains available.':'Telemetry unavailable.';
     if(error.status===401)depart();
   } finally {if(current===epoch)reading=false;}
 }

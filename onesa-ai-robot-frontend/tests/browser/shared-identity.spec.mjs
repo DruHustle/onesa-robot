@@ -76,6 +76,8 @@ test('identity operations require explicit review without sharing a password',as
  try{
   await page.goto(fixture.server.origin+'/console');
   await expect(page.locator('#onesa-session-role')).toContainText('Robot operator');
+  await expect(page.locator('#viewer-next-step')).toBeHidden();
+  await expect(page.getByRole('button',{name:'Stop simulation',exact:true})).toBeEnabled();
   await expect(page.locator('#reset-password')).toBeHidden();
   await expect(page.locator('#reset-password-confirmed')).toBeVisible();
   await expect(page.locator('#reset-submit')).toBeEnabled();
@@ -94,7 +96,10 @@ test('viewer sees read-only guidance without an unavailable reset',async({page})
   await expect(page.locator('#onesa-session-role')).toContainText('Viewer · read only');
   await expect(page.locator('#next-step')).toHaveText('Stopped. Your account can view Robot; an operator resets the simulation.');
   await expect(page.locator('#reset-form')).toBeHidden();
-  await expect(page.getByRole('button',{name:'Stop simulation'})).toBeVisible();
+  await expect(page.locator('#viewer-next-step')).toBeVisible();
+  await expect(page.getByRole('link',{name:'open the demo'})).toHaveAttribute('href','/demo');
+  await expect(page.getByRole('link',{name:'request access'})).toHaveAttribute('href','https://account.onesa.eu/register?product=robot&platform=web&audience=admin');
+  await expect(page.locator('#onesa-confirmation-note')).toBeHidden();
   expect(fixture.writes.filter(value=>value.path==='/api/v1/reset')).toEqual([]);
  }finally{await fixture.server.close();}
 });
@@ -142,7 +147,7 @@ test('inspection review explains central MFA and sends explicit exact-plan appro
  }finally{await fixture.server.close();}
 });
 
-test('viewer keeps a read-only workspace with Stop and sign-out available',async({page})=>{
+test('viewer keeps a read-only workspace with sign-out and without Stop',async({page})=>{
  const fixture=await identityFixture(page,{signedIn:true,role:'viewer'});
  try{
   await page.goto(fixture.server.origin+'/console');
@@ -151,7 +156,8 @@ test('viewer keeps a read-only workspace with Stop and sign-out available',async
   await expect(page.locator('#proposal-submit')).toBeDisabled();
   await expect(page.locator('#administrator')).toBeHidden();
   await expect(page.getByRole('link',{name:'Manage Onesa administrators'})).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'Stop simulation',exact:true})).toBeEnabled();
+  await page.locator('#humanoid > summary').click();
+  for(const name of ['Stop simulation','Stop humanoid simulation'])await expect(page.getByRole('button',{name,exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Sign out of Onesa',exact:true})).toBeEnabled();
  }finally{await fixture.server.close();}
 });
@@ -208,6 +214,16 @@ test('missing product access has a clear recovery route and removes callback sta
   await page.goto(fixture.server.origin+'/console?identity=access');
   await expect(page.locator('#notice')).toContainText('Your Onesa account cannot use Robot yet');
   await expect(page.getByRole('link',{name:'Manage your account and product access'})).toBeVisible();
+  await expect(page).toHaveURL(fixture.server.origin+'/console');
+ }finally{await fixture.server.close();}
+});
+
+test('an unconfirmed email address gets its own next step and removes callback state',async({page})=>{
+ const fixture=await identityFixture(page);
+ try{
+  await page.goto(fixture.server.origin+'/console?identity=email');
+  await expect(page.locator('#notice')).toHaveText('Confirm your email address first. Open the link in our email, then sign in again.');
+  await expect(page.getByRole('button',{name:'Sign in',exact:true})).toBeEnabled();
   await expect(page).toHaveURL(fixture.server.origin+'/console');
  }finally{await fixture.server.close();}
 });

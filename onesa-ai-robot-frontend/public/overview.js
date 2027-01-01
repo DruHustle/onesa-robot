@@ -52,7 +52,8 @@ export function robotCard(
       action: canOperate ? "Reset the robot" : "",
       target: "reset-form",
     };
-  if (status.active_task) {
+  // A viewer is told that another person's run is active, without its ID.
+  if (status.active || status.active_task) {
     const asset =
       detail?.id === status.active_task
         ? detail.record.plan.asset.name || "the pump"
@@ -254,7 +255,7 @@ export function humanoidCard(value) {
       text: "A simulated actuator reported a fault.",
       meta,
     };
-  if (value.active_command)
+  if (value.active || value.active_command)
     return {
       ...open,
       tone: "active",

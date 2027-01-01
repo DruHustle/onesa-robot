@@ -4,14 +4,16 @@ Install Node 24, then run `npm ci --ignore-scripts`, `npm test` and `npm run pre
 
 The API origin is selected at native build time with `EXPO_PUBLIC_ROBOT_API_ORIGIN`. If unset, the client targets the production `https://robot.onesa.eu` origin. Set it to the exact HTTPS staging origin (for example, `https://onesa-ai-robot-backend-staging.onrender.com`) when building a staging candidate. Only the exact production origin `https://robot.onesa.eu` and approved staging API origin `https://onesa-ai-robot-backend-staging.onrender.com` are accepted; paths, query strings, credentials, non-HTTPS schemes and unrelated hosts fail closed. Expo embeds this public routing value in the bundle; never place credentials or tokens in it.
 
-The app opens `https://auth.onesa.eu/authorize` in the system browser. Enable the managed Identity configuration in this product backend. Register its existing HTTPS callback with the provider. A mobile start retains the confidential PKCE verifier at the backend and stores a separate HttpOnly transaction cookie in the app HTTP client. The HTTPS callback forwards only the code and state to `onesarobot://account/callback`. The app redeems once in its original cookie jar and uses the product session, role checks and resource ownership for subsequent requests. An interrupted sign-in can be restarted.
+The app opens `https://auth.onesa.eu/authorize` in the system browser. Enable the managed Identity configuration in this product backend. Register its existing HTTPS callback with the provider. A mobile start retains the confidential PKCE verifier at the backend and stores a separate HttpOnly transaction cookie in the app HTTP client. The HTTPS callback forwards only the code and state to `onesarobot://account/callback`. When Onesa Identity refuses the sign-in, it forwards only the state and a fixed code (`email`, `access` or `cancelled`), and the app shows its own words for it. The app redeems once in its original cookie jar and uses the product session, role checks and resource ownership for subsequent requests. An interrupted sign-in can be restarted.
 
 Install the release build, sign in from both a fresh and an existing browser session, select a record, let its session expire, and confirm the return to that record. Repeat with a role that lacks access. For a store release, use the product owner’s signing identity and retain the provider’s upload receipt.
 
 ## Independent operator Stop and simulation controls
 
-Once authenticated, every role (including viewer) can press **STOP simulator now**
-even while another proposal, approval or history request is in flight. The
+Once authenticated, operators and administrators can press **STOP simulator now**
+even while another proposal, approval or history request is in flight. Viewers do not
+see the button, and the server refuses their request, because Stop ends everybody's
+work. They see a link to the demo and a way to request access instead. The
 native Stop bypasses the ordinary mutation lock and sends a fresh POST to the
 same-origin Robot API using the current CSRF token. It does **not** retry an
 uncertain request or replay pending tasks. After acknowledgement it verifies
@@ -44,7 +46,7 @@ Signed out, the app shows the shared Onesa opening view (`Opening.jsx`, unchange
 copy) with sign-in, account creation, administrator access, account recovery,
 account deletion and privacy. Signed in, one scrolling screen shows the simulator
 state, the selected task, the task journal and the account. **STOP simulator now**
-sits outside the scroll area, so it is reachable from every position.
+sits outside the scroll area, so operators reach it from every position.
 
 `ui.jsx` holds the shared controls and `presentation.mjs` the colours and labels.
 Neither decides what is allowed: every disabled state comes from the operator
