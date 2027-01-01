@@ -73,7 +73,7 @@ export async function handler(req, res) {
     files.set('/favicon.ico','favicon.ico');
     // The public demo: console modules beside the sample-data client. No API route is involved.
     for(const file of ['app.js','inspection.js','overview.js','humanoid.js','client.js','simulator.js','reference.js','page.js','demo.css'])files.set('/demo-app/'+file,'demo-app/'+file);
-    for(const file of ['fonts/onest-latin.woff2','fonts/onest-latin-ext.woff2','fonts/onest-OFL.txt','opening/robot-1440.webp','opening/robot-2200.webp','opening/robot-portrait.webp'])files.set('/'+file,file);
+    for(const file of ['fonts/onest-latin.woff2','fonts/onest-latin-ext.woff2','fonts/onest-OFL.txt','opening/robot-wide-1024.webp','opening/robot-wide-1536.webp','opening/robot-portrait-1024.webp'])files.set('/'+file,file);
     for(const width of [640,1280])files.set('/images/robot-concept-'+width+'.webp','images/robot-concept-'+width+'.webp');
     for(const mode of ['light','dark'])files.set('/images/robot-workspace-example-'+mode+'.png','images/robot-workspace-example-'+mode+'.png');
     for(const shot of ['console-workspace','inspection-report'])for(const mode of ['light','dark'])for(const size of ['960','1920','phone'])files.set('/images/'+shot+'-'+mode+'-'+size+'.webp','images/'+shot+'-'+mode+'-'+size+'.webp');

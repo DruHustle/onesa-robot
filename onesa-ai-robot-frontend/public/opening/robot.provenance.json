@@ -2,12 +2,12 @@
   "schema_version": 1,
   "asset": "robot-*.webp",
   "files": {
-    "robot-1440.webp": "e42d533ce9c1f647ef0a090712808bef590fd6369bc477ea4da7ce3dfb0056c5",
-    "robot-2200.webp": "7855dcee5ea780d2e61ba871dc9f1f4dfe4717e9328179322fda67803163abb3",
-    "robot-portrait.webp": "dc892ed4fb4f1d3416fac47d498f92f95e868af516af3656b3182bb090f5b4ea"
+    "robot-portrait-1024.webp": "e685eefc6aef125625f92dc52083c7774413cb5daba45cc9d63d6872d7f56e26",
+    "robot-wide-1024.webp": "aa4528e39fd3b6aa7367d057691d39e6e521f929a57cbabc4b42784de3f22827",
+    "robot-wide-1536.webp": "7fd0a527069abf4d6875fa872b1dea045bbe451ab4060698d24b40edc92b5211"
   },
-  "authorship": "Original Onesa 3D render created for the Robot opening view on 2026-12-24",
+  "authorship": "AI-generated for Onesa; in the Robot opening view since 2027-01-01",
   "third_party_media": false,
-  "hardware_depicted": "Illustrative software robot and pump, not an Onesa physical product and not any manufacturer's hardware",
+  "hardware_depicted": "None; the pictures look like photographs, but the two-legged robot, the pump and the plant room do not exist. They show no Onesa physical product and no manufacturer's hardware",
   "operator_data": false
 }
