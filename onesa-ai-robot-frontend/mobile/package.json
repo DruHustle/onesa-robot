@@ -21,7 +21,7 @@
     "react-native-safe-area-context": "5.7.0"
   },
   "overrides": {
-    "glob": "15.0.14",
-    "minimatch": "11.0.28"
+    "glob": "15.0.21",
+    "minimatch": "11.0.33"
   }
 }
