@@ -177,7 +177,7 @@ Stop and sign-out stay available. These source tests do not establish hosted
 acceptance or physical stopping performance.
 
 The contract toolchain independently packages a narrowly scoped callable adapter
-for `@redocly/openapi-core@1.34.20`, executing upstream `minimatch@11.0.1` to address
+for `@redocly/openapi-core@1.34.25`, executing upstream `minimatch@11.0.33` to address
 [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249).
 The exact archive, upstream integrity and license stay inside the frontend build
 context. Installed-consumer URL/header matching and contract generation are tested;

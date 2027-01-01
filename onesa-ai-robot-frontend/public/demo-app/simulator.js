@@ -551,6 +551,7 @@ export function createSimulator({ clock = () => Date.now() / 1000 } = {}) {
       position_radians: position,
       operator: "Demo operator",
       active_task: active?.task.id || null,
+      active: Boolean(active),
       sampled_at: now,
       deployment_environment: "demo",
       capabilities: {
@@ -590,6 +591,7 @@ export function createSimulator({ clock = () => Date.now() / 1000 } = {}) {
       positions: body.positions,
       velocities: body.velocities,
       active_command: body.active?.plan.request.command_id || null,
+      active: Boolean(body.active),
       owns_active: Boolean(body.active),
       pending: body.pending,
       history: body.history,

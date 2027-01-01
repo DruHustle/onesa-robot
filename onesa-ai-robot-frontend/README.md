@@ -38,7 +38,8 @@ hold Robot viewer, operator or administrator access; global Onesa administrators
 can administer Robot. A short identity confirmation with MFA precedes sensitive
 operations. The UI then requires an explicit review checkbox for each exact plan,
 reset or permission change. It never submits an operation during sign-in. Viewers
-receive a read-only workspace with Stop and sign-out still available.
+receive a read-only workspace with sign-out, a link to the demo and a link to request
+access. Stop is for operators and administrators, because it ends everybody's work.
 
 The administrator panel reads permission independently of simulator status. It
 clears the confirmation when the permission revision changes and shows all four

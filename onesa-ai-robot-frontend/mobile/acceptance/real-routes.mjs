@@ -97,8 +97,8 @@ try {
   await fixture('viewer'); await model.connect(true); assert.equal(model.snapshot().account.role,'viewer');
   const before=requests.filter(x=>x.method==='POST').length;
   await model.command('reset'); await model.command('propose');
+  await model.stop(); // Operators and administrators only.
   assert.equal(requests.filter(x=>x.method==='POST').length,before);
-  await model.stop(); assert.match(model.snapshot().message,/Stop verified/);
   await model.logout();
   assert.equal((await request('/api/v1/auth/me')).status,401);
   console.log('PASS native controller real-route software acceptance');

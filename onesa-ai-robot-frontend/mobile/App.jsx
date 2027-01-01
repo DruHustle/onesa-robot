@@ -13,6 +13,7 @@ import {Banner, Body, Button, Card, Fact, Heading, LinkButton, Pill, usePalette}
 import {openingTheme, roleName, simulatorHint, simulatorTitle, taskReason, taskState, taskTime} from './presentation.mjs';
 
 const links = {
+  demo:'https://robot.onesa.eu/demo',
   recover:'https://portal.onesa.eu/account/security',
   remove:'https://portal.onesa.eu/account/delete',
   privacy:'https://onesa.eu/en/privacy',
@@ -75,7 +76,8 @@ export default function App() {
       [{text:'Cancel',style:'cancel'}, {text:'Confirm simulation',onPress:()=>{void confirm?.();}}]);
   }
   return <SafeAreaProvider>{account
-    ? <Operator key={fontScale} view={view} model={model} confirmCommand={confirmCommand} />
+    ? <Operator key={fontScale} view={view} model={model} confirmCommand={confirmCommand}
+        registering={registering} requestAccess={()=>{void register('admin');}} />
     : <Opening key={fontScale} art={require('./assets/opening.jpg')} theme={openingTheme} lockup={<BrandLockup onDark />}
         title="Nothing moves without you."
         lead="Supervise the simulator, approve each check, and stop it at any moment."
@@ -96,7 +98,7 @@ export default function App() {
       </Opening>}</SafeAreaProvider>;
 }
 
-function Operator({view, model, confirmCommand}) {
+function Operator({view, model, confirmCommand, registering, requestAccess}) {
   const {account, items, selected, busy, stopping, available, error, message} = view;
   const colors = usePalette();
   const dark = useColorScheme() === 'dark';
@@ -115,7 +117,7 @@ function Operator({view, model, confirmCommand}) {
     <ScrollView style={styles.fill} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
       <View style={styles.pills}><Pill colors={colors}>Simulation</Pill><Pill colors={colors}>Under development</Pill></View>
       {!!error && <Banner tone="error" colors={colors}>{error}</Banner>}
-      {largeText && <Body colors={colors} muted>{'Stop: ' + stopNote}</Body>}
+      {largeText && !viewer && <Body colors={colors} muted>{'Stop: ' + stopNote}</Body>}
       {!!message && <Banner tone="success" colors={colors}>{message}</Banner>}
 
       <Card colors={colors}>
@@ -132,6 +134,15 @@ function Operator({view, model, confirmCommand}) {
           <Button colors={colors} kind={view.canReset ? 'primary' : 'secondary'} disabled={busy||stopping||!view.canReset} onPress={()=>confirmCommand('Reset the simulation Stop latch?','reset')}>Reset simulator Stop (MFA required)</Button>
         </>}
       </Card>
+
+      {viewer && <Card colors={colors}>
+        <Heading colors={colors}>Try it yourself</Heading>
+        <Body colors={colors} muted>The demo shows every step with sample data. To run checks here, request access and an administrator reviews it.</Body>
+        <View>
+          <LinkButton colors={colors} onPress={()=>openPage(links.demo)}>Open the demo</LinkButton>
+          <LinkButton colors={colors} role="button" disabled={busy||registering} onPress={requestAccess}>Request access</LinkButton>
+        </View>
+      </Card>}
 
       {selected && <Card colors={colors} style={{borderColor:colors.accent}}>
         <Heading colors={colors}>Selected task</Heading>
@@ -172,11 +183,12 @@ function Operator({view, model, confirmCommand}) {
         </View>
       </Card>
     </ScrollView>
-    {/* Stop stays outside the scroll area, so it is reachable from every position and during other requests. */}
-    <View style={[styles.stopBar, {backgroundColor:colors.surface, borderColor:colors.stop}]}>
+    {/* Stop stays outside the scroll area, so it is reachable from every position and during other requests.
+        The server accepts it from operators and administrators only. */}
+    {!viewer && <View style={[styles.stopBar, {backgroundColor:colors.surface, borderColor:colors.stop}]}>
       <Button colors={colors} kind="stop" disabled={stopping} busy={stopping} onPress={()=>{void model.current?.stop();}}>{stopping ? 'STOP request in progress' : 'STOP simulator now'}</Button>
       {!largeText && <Text style={[styles.stopNote, {color:colors.muted}]}>{stopNote}</Text>}
-    </View>
+    </View>}
   </SafeAreaView>;
 }
 

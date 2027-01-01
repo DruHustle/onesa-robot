@@ -2225,7 +2225,15 @@ export interface components {
         };
         /** StatusResponse */
         StatusResponse: {
-            /** Active Task */
+            /**
+             * Active
+             * @description A task is running, also when its ID is withheld from a viewer.
+             */
+            active: boolean;
+            /**
+             * Active Task
+             * @description Running task ID. A viewer only receives the ID of their own task.
+             */
             active_task: string | null;
             capabilities: components["schemas"]["Capabilities"];
             /**
@@ -2344,7 +2352,15 @@ export interface components {
         };
         /** Observation */
         robot_api__humanoid__Observation: {
-            /** Active Command */
+            /**
+             * Active
+             * @description A motion is running, also when its command ID is withheld from a viewer.
+             */
+            active: boolean;
+            /**
+             * Active Command
+             * @description Running command ID. A viewer only receives the ID of their own command.
+             */
             active_command: string | null;
             /**
              * Connection

@@ -1,5 +1,25 @@
 # Engineering changelog
 
+## 2027-01-01 — First sign-in as a viewer — unreleased
+
+Onesa Identity now gives people with a confirmed email address the viewer role when they
+first sign in. Robot is prepared for viewers it does not know.
+
+- Stop is for operators and administrators. It ends everybody's work on the one shared
+  simulator, so a viewer's request now gets 403 and changes nothing. For operators and
+  administrators Stop still takes effect before any identity network wait, also when the
+  following identity check fails.
+- The console and the phone app no longer show Stop to viewers. Both show a link to the
+  demo and a way to request access. The phone part needs the next app build.
+- Additive API field `active` in `/api/v1/status` and `/api/v1/humanoid/state`. Viewers
+  receive `active_task` and `active_command` only for their own work; `active` still says
+  that something runs, so an ID that is withheld never looks like an idle simulator.
+- `/api/v1/edge/audit` is for operators and administrators.
+- A person who has not confirmed the email address yet is told so after sign-in, on the
+  web and in the phone app. A cancelled sign-in no longer says that access is missing.
+- Release order: publish the frontend gateway before the backend. An older gateway
+  answers the new `identity=email` outcome with 502.
+
 ## 2026-12-26 — Public demo and console overview — unreleased
 
 Sign-in, sessions, roles, approvals, Stop, the watchdog and the API are unchanged, and

@@ -220,9 +220,18 @@ test('MFA account substitution fails closed; viewer never sends a mutation or su
   await f.model.command('approve',id); assert.equal(f.model.snapshot().account,null);
   assert.equal(f.seen.some(x=>x.path.endsWith('/approve')),false); f.model.dispose();
   const viewer=fixture(); viewer.user.role='viewer'; viewer.running(); await viewer.model.start();
-  await viewer.model.command('reset'); await viewer.model.command('propose');
+  await viewer.model.command('reset'); await viewer.model.command('propose'); await viewer.model.stop();
   assert.equal(viewer.seen.some(x=>x.method==='POST'),false);
-  await viewer.model.stop(); assert.match(viewer.model.snapshot().message,/Stop verified/); viewer.model.dispose();
+  assert.ok(viewer.model.snapshot().available); viewer.model.dispose();
+});
+
+test('a viewer sees another person\'s running task without its ID; contradictions stay locked', async () => {
+  const f=fixture(); f.user.role='viewer'; await f.ready(); f.status.active=true;
+  await f.model.refresh(); assert.ok(f.model.snapshot().available);
+  assert.equal(f.model.snapshot().observation.status.active,true); assert.deepEqual(f.model.snapshot().items,[]);
+  f.status.stopped=f.whole.stopped=true; await f.model.refresh(); assert.equal(f.model.snapshot().available,false);
+  f.status.stopped=f.whole.stopped=false; f.status.active=false; f.status.active_task=id;
+  await f.model.refresh(); assert.equal(f.model.snapshot().available,false); f.model.dispose();
 });
 
 test('logout fences late reads, blocks reconnect until its response, and persists explicit sign-out', async () => {

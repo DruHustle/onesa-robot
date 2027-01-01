@@ -2857,6 +2857,11 @@
       },
       "StatusResponse": {
         "properties": {
+          "active": {
+            "description": "A task is running, also when its ID is withheld from a viewer.",
+            "title": "Active",
+            "type": "boolean"
+          },
           "active_task": {
             "anyOf": [
               {
@@ -2866,6 +2871,7 @@
                 "type": "null"
               }
             ],
+            "description": "Running task ID. A viewer only receives the ID of their own task.",
             "title": "Active Task"
           },
           "capabilities": {
@@ -2914,6 +2920,7 @@
           "position_radians",
           "operator",
           "active_task",
+          "active",
           "capabilities",
           "sampled_at",
           "deployment_environment"
@@ -3135,6 +3142,11 @@
       "robot_api__humanoid__Observation": {
         "additionalProperties": false,
         "properties": {
+          "active": {
+            "description": "A motion is running, also when its command ID is withheld from a viewer.",
+            "title": "Active",
+            "type": "boolean"
+          },
           "active_command": {
             "anyOf": [
               {
@@ -3144,6 +3156,7 @@
                 "type": "null"
               }
             ],
+            "description": "Running command ID. A viewer only receives the ID of their own command.",
             "title": "Active Command"
           },
           "connection": {
@@ -3232,6 +3245,7 @@
           "positions",
           "velocities",
           "active_command",
+          "active",
           "owns_active",
           "pending",
           "history",

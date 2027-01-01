@@ -238,7 +238,7 @@ export function createInspection(client, { run, notice }) {
       pause();
       return;
     }
-    if (status?.active_task) {
+    if (status?.active) {
       notice("A run is in progress. Play the replay when it ends.");
       return;
     }
@@ -285,7 +285,8 @@ export function createInspection(client, { run, notice }) {
     );
   }
   function guidance(value) {
-    if (!detail || !value || value.stopped || value.active_task) return null;
+    if (!detail || !value || value.stopped || value.active || client.canOperate === false)
+      return null;
     if (detail.record.outcome === "awaiting_approval")
       return approvalAge() > APPROVAL_WINDOW_SECONDS
         ? "This inspection plan expired. Cancel it and generate a fresh plan."
@@ -607,10 +608,10 @@ export function createInspection(client, { run, notice }) {
   }
   function updateReadiness() {
     const value = status;
-    const ready = authenticated && value && !value.stopped && !value.active_task && client.canConfirm?.() !== false;
+    const ready = authenticated && value && !value.stopped && !value.active && client.canConfirm?.() !== false;
     if (value) $("mission-readiness").textContent = value.stopped
       ? "Stopped · reset required"
-      : value.active_task
+      : value.active
         ? "Running · supervised simulation"
         : "Ready · simulation only";
     $("mission-submit").disabled =
@@ -623,7 +624,7 @@ export function createInspection(client, { run, notice }) {
           ? "Your access is read-only. Ask a Robot administrator for operator access to run inspections."
           : value.stopped
             ? "The simulator is stopped. Reset the stop above to plan an inspection."
-            : value.active_task
+            : value.active
               ? "A simulation is running. Wait for its result, or press Stop simulation."
               : client.canConfirm?.() === false
                 ? "Confirm your identity with MFA above to plan an inspection."
@@ -659,7 +660,7 @@ export function createInspection(client, { run, notice }) {
   async function refresh(value, journal = []) {
     status = value;
     tasks = journal;
-    if (status.active_task && replaying) {
+    if (status.active && replaying) {
       pause();
       replaying = false;
     }
@@ -820,7 +821,7 @@ export function createInspection(client, { run, notice }) {
   $("replay-time").addEventListener("input", () => {
     pause();
     // A live run keeps the scene; the recorded events still follow the slider.
-    replaying = !status?.active_task;
+    replaying = !status?.active;
     replay();
   });
   $("replay-play").addEventListener("click", play);

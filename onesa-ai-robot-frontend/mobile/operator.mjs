@@ -33,6 +33,7 @@ export function checkedObservation(status, history, humanoid) {
       typeof status.stopped !== 'boolean' || !Number.isFinite(status.position_radians) ||
       !Number.isFinite(status.sampled_at) ||
       !(status.active_task === null || TASK.test(status.active_task || '')) ||
+      !(status.active === undefined || status.active === true || (status.active === false && status.active_task === null)) ||
       !Array.isArray(tasks) || tasks.length > 50 ||
       !tasks.every(task => TASK.test(task?.id || '') &&
         ['proposed', 'running', 'completed', 'cancelled'].includes(task.state) &&
@@ -40,7 +41,7 @@ export function checkedObservation(status, history, humanoid) {
       new Set(tasks.map(task => task.id)).size !== tasks.length ||
       tasks.some(task => task.state === 'running' && task.id !== status.active_task) ||
       tasks.some(task => task.id === status.active_task && task.state !== 'running') ||
-      (status.stopped && (status.active_task !== null || tasks.some(task => !TERMINAL.has(task.state)))) ||
+      (status.stopped && (status.active || status.active_task !== null || tasks.some(task => !TERMINAL.has(task.state)))) ||
       humanoid?.connection !== 'simulated_actuators' || humanoid.physical_actuation !== false ||
       humanoid.stopped !== status.stopped ||
       !Object.hasOwn(humanoid, 'active_command') || !Object.hasOwn(humanoid, 'pending') ||
@@ -282,7 +283,7 @@ export function createOperator({api = call, openBrowser, storage, uuid,
     };
   }
   async function stop() {
-    if (stopOwner || !state.account) return;
+    if (stopOwner || !state.account || state.account.role === 'viewer') return;
     const owner = {generation, accountId:state.account.id};
     stopOwner = owner; stopWarning = ''; invalidate(); cancelTimer(); publish({stopping:true, error:''});
     try {

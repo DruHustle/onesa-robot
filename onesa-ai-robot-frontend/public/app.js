@@ -30,7 +30,7 @@ function setObservationReady(ready){
  }
 }
 let administrator=false,permissionRevision=null,permissionRead=null,lastPermissionRead=0;
-function operatorNextStep(status,proposal){if(!status||typeof status.stopped!=='boolean'||!(status.active_task===null||typeof status.active_task==='string'))return 'Waiting for a current simulator observation. Stop remains available.';if(!canOperate)return status.stopped?'Stopped. Your account can view Robot; an operator resets the simulation.':'Read-only access. Ask an administrator for operator access to run inspections.';if(status.stopped)return identitySession?identityConfirmationExpires>Date.now()/1000?'Stopped. Review and confirm the reset; no previous task resumes.':'Stopped. Confirm your identity and review the reset; no previous task resumes.':'Stopped. Confirm your password to reset; no previous task resumes.';if(status.active_task)return 'Simulation running. Monitor the result or use Stop simulation.';if(proposal)return 'Review the proposed target and duration, then confirm within 15 seconds or cancel.';return 'Ready. Set a target and duration, then create a proposal.';}
+function operatorNextStep(status,proposal){if(!status||typeof status.stopped!=='boolean'||!(status.active_task===null||typeof status.active_task==='string'))return 'Waiting for a current simulator observation.'+(canOperate?' Stop remains available.':'');if(!canOperate)return status.stopped?'Stopped. Your account can view Robot; an operator resets the simulation.':status.active||status.active_task?'A simulation is running. You can watch it here.':'Ready. Your account can view Robot; an operator runs the inspections.';if(status.stopped)return identitySession?identityConfirmationExpires>Date.now()/1000?'Stopped. Review and confirm the reset; no previous task resumes.':'Stopped. Confirm your identity and review the reset; no previous task resumes.':'Stopped. Confirm your password to reset; no previous task resumes.';if(status.active_task)return 'Simulation running. Monitor the result or use Stop simulation.';if(proposal)return 'Review the proposed target and duration, then confirm within 15 seconds or cancel.';return 'Ready. Set a target and duration, then create a proposal.';}
 // The message stays in its place at the top of the page. When that place is scrolled
 // away, sighted operators also see it briefly at the bottom; the live region above
 // already announces it, so the copy is hidden from assistive technology.
@@ -62,6 +62,8 @@ function setIdentitySession(session){
  if(byId('onesa-session'))byId('onesa-session').hidden=!identitySession;
  if(byId('onesa-session-role'))byId('onesa-session-role').textContent=identitySession?`${session.name} · ${session.global_administrator?'Onesa administrator · all applications':session.role==='administrator'?'Robot administrator':session.role==='viewer'?'Viewer · read only':'Robot operator'}`:'';
  if(byId('logout'))byId('logout').textContent=identitySession?'Sign out of Onesa':'Sign out';
+ // The server accepts Stop from operators and administrators only.
+ for(const id of ['stop','humanoid-stop'])if(byId(id))byId(id).hidden=!canOperate;
  for(const id of ['reset-password','mission-password','humanoid-password','approve-password','physical-permission-password']){
   const input=byId(id),label=document.querySelector?.(`label[for="${id}"]`),check=byId(id+'-confirmed'),wrapper=byId(id+'-identity-label');
   if(input){input.hidden=identitySession;input.required=!identitySession;input.value='';}
@@ -75,8 +77,10 @@ function updateIdentityConfirmation(){
  if(!identitySession)return;
  const fresh=identityConfirmationExpires>Date.now()/1000;
  const status=byId('onesa-confirmation-status');
- if(status)status.textContent=!canOperate?'Your account can view Robot. Ask an administrator for operator access.':fresh?'Identity confirmed with MFA. You can review and confirm operations for five minutes.':'Confirm your Onesa identity with MFA before preparing an operation. Stop and sign-out stay available.';
+ if(status)status.textContent=!canOperate?'Your account can view Robot.':fresh?'Identity confirmed with MFA. You can review and confirm operations for five minutes.':'Confirm your Onesa identity with MFA before preparing an operation. Stop and sign-out stay available.';
  if(byId('onesa-confirm-identity'))byId('onesa-confirm-identity').hidden=!canOperate;
+ if(byId('onesa-confirmation-note'))byId('onesa-confirmation-note').hidden=!canOperate;
+ if(byId('viewer-next-step'))byId('viewer-next-step').hidden=canOperate;
 }
 function readConfirmation(id){
  const input=byId(id),check=byId(id+'-confirmed');
@@ -121,7 +125,7 @@ async function configureIdentity(){
   }
   if(window.location?.search){
    const outcome=new URLSearchParams(window.location.search).get('identity');
-   const messages={access:'Your Onesa account cannot use Robot yet. Verify your email, or request Robot access from account settings.',unavailable:'Sign-in is temporarily unavailable. Please try again.',failed:'Sign-in could not be completed. Please start again.'};
+   const messages={email:'Confirm your email address first. Open the link in our email, then sign in again.',access:'Your Onesa account cannot use Robot yet. Verify your email, or request Robot access from account settings.',unavailable:'Sign-in is temporarily unavailable. Please try again.',failed:'Sign-in could not be completed. Please start again.'};
    if(messages[outcome]){notice(messages[outcome]);window.history.replaceState(null,'','/console');}
   }
  }catch{if(!suspended)notice(settingsUnavailable);}
@@ -212,8 +216,9 @@ function verifiedObservation(status,tasks){
  const validTasks=Array.isArray(tasks)&&tasks.every(task=>typeof task?.id==='string'&&['proposed','running','completed','cancelled'].includes(task.state)&&typeof task.reason==='string'&&Number.isFinite(task.created)&&Number.isFinite(task.position));
  return status?.mode==='simulation'&&status.physical_actuation===false&&typeof status.stopped==='boolean'&&
   Number.isFinite(status.position_radians)&&Number.isFinite(status.sampled_at)&&
-  (status.active_task===null||typeof status.active_task==='string')&&typeof status.capabilities?.edge_telemetry==='string'&&
-  validTasks&&(!status.stopped||(status.active_task===null&&tasks.every(task=>['completed','cancelled'].includes(task.state))));
+  (status.active_task===null||typeof status.active_task==='string')&&
+  (status.active===undefined||status.active===true||status.active===false&&status.active_task===null)&&typeof status.capabilities?.edge_telemetry==='string'&&
+  validTasks&&(!status.stopped||(!status.active&&status.active_task===null&&tasks.every(task=>['completed','cancelled'].includes(task.state))));
 }
 async function refresh(force=true) {
   if(document.hidden||!force&&!fastPoll&&performance.now()-lastIdlePoll<3000)return;
@@ -245,13 +250,16 @@ async function refresh(force=true) {
     await client.heartbeat();
     if(suspended || current!==generation || revision!==observationRevision) return;
     if(proposalId){const proposed=tasks.find(task=>task.id===proposalId);if(proposed&&proposed.state!=='proposed'){proposalId='';byId('approval-form').hidden=true;byId('approve-password').value='';}}
-    fastPoll=Boolean(status.active_task)||Boolean(proposalId)||inspector.hasPending();
-    byId('next-step').textContent=status.stopped?operatorNextStep(status,proposalId):status.active_task?'Simulation running. Monitor the inspection below or use Stop simulation.':proposalId?operatorNextStep(status,proposalId):inspector.guidance?.(status)||'Ready. Choose an inspection scenario, review its plan, then approve.';
+    // A viewer is told that another person's task runs, without its ID. An API
+    // without this field always sends the ID.
+    status.active??=Boolean(status.active_task);
+    fastPoll=status.active||Boolean(proposalId)||inspector.hasPending();
+    byId('next-step').textContent=status.stopped||!canOperate?operatorNextStep(status,proposalId):status.active?'Simulation running. Monitor the inspection below or use Stop simulation.':proposalId?operatorNextStep(status,proposalId):inspector.guidance?.(status)||'Ready. Choose an inspection scenario, review its plan, then approve.';
     byId('connection').textContent='Connected to software simulator';
     byId('reset-form').hidden=!status.stopped||!canOperate;
     byId('stop-state').textContent=status.stopped?identitySession?'Stopped — identity-confirmed reset required':'Stopped — password-confirmed reset required':'Ready for a simulation proposal';
     byId('position').textContent=Number(status.position_radians).toFixed(4);
-    byId('active').textContent=status.active_task || 'None';
+    byId('active').textContent=status.active_task||(status.active?'Started by another person':'None');
     byId('sampled-at').textContent=Number.isFinite(status.sampled_at)?new Date(status.sampled_at*1000).toLocaleString(undefined,{timeZoneName:'short'}):'Unavailable · simulator API update required';
     byId('edge-state').textContent=status.capabilities.edge_telemetry==='simulation_connected'?'Synthetic edge telemetry received':'Disconnected · no fresh synthetic edge telemetry';
     byId('environment').textContent=environments.get(status.deployment_environment)||'Environment unavailable';

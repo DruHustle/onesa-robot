@@ -44,6 +44,8 @@ for(const [label,snapshot,history] of [
  ['unlabelled mode',{...status,mode:undefined},tasks],
  ['invalid position',{...status,position_radians:'unknown'},tasks],
  ['invalid history',status,{tasks:[{...tasks.tasks[0],position:null}]}],
+ ['idle state with a task ID',{...status,active:false,active_task:'synthetic-other-task'},tasks],
+ ['stopped state with running work',{...status,stopped:true,active:true},tasks],
 ])test(`${label} cannot renew supervision or enable controls`,async()=>{
  const f=await fixture();const refreshing=f.refresh();
  f.pending.status[0].resolve(snapshot);f.pending.tasks[0].resolve(history);await refreshing;
@@ -111,6 +113,25 @@ test('operator guidance follows verified stop/running/proposal state and does no
   f.context.observed=status;f.context.proposal=proposal;assert.ok(vm.runInContext('operatorNextStep(observed,proposal)',f.context).startsWith(expected));
  }
  assert.equal(f.calls.heartbeat,0);assert.equal(f.calls.status,0);assert.equal(f.calls.tasks,0);
+});
+
+test('a viewer sees that another person runs a task, without Stop, an ID or an operator step',async()=>{
+ const f=await fixture();
+ f.restoreSession({csrf:'synthetic-viewer',name:'Synthetic Viewer',role:'viewer',authentication_method:'onesa'});
+ f.windows.get('pagehide')();f.windows.get('pageshow')({persisted:true});await tick();
+ f.pending.status[0].resolve({...status,active:true});f.pending.tasks[0].resolve({tasks:[]});await tick();
+ f.pending.heartbeat[0].resolve({});await tick();
+ assert.equal(f.nodes.get('active').textContent,'Started by another person');
+ assert.equal(f.nodes.get('next-step').textContent,'A simulation is running. You can watch it here.');
+ for(const id of ['stop','humanoid-stop','onesa-confirmation-note'])assert.equal(f.nodes.get(id).hidden,true,id);
+ assert.equal(f.nodes.get('viewer-next-step').hidden,false);
+ f.context.observed={stopped:false,active_task:null,active:false};
+ assert.match(vm.runInContext("operatorNextStep(observed,'')",f.context),/^Ready\. Your account can view Robot/);
+ assert.equal(vm.runInContext("operatorNextStep(null,'')",f.context),'Waiting for a current simulator observation.');
+ // The next person on this page may operate; Stop is back before they act.
+ vm.runInContext("setIdentitySession({role:'operator',authentication_method:'onesa'})",f.context);
+ for(const id of ['stop','humanoid-stop'])assert.equal(f.nodes.get(id).hidden,false,id);
+ assert.equal(f.nodes.get('viewer-next-step').hidden,true);
 });
 
  test('hidden documents cancel observation ownership and make no further polls',async()=>{const f=await fixture();f.context.document.hidden=true;f.documents.get('visibilitychange')();await f.refresh();assert.equal(f.calls.cancelPending,1);assert.equal(f.calls.heartbeat,0);assert.equal(f.calls.status,0);assert.equal(f.calls.tasks,0);});
