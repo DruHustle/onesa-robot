@@ -30,6 +30,10 @@ makes it, so there is no second set of screens to maintain and no runtime switch
 Changes last until the page is reloaded. An element with `data-demo-account="reason"`
 explains that the action needs an account and offers sign-in.
 
+Search engines may list `/` and `/demo`, which `public/sitemap.xml` names. The console
+says `noindex` on its own page; `public/robots.txt` does not block it, because a crawler
+must read the page to see that.
+
 ## Report on paper
 
 `public/report.js` turns one recorded run into the page that "Print or save as PDF" and

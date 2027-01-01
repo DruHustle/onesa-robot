@@ -123,7 +123,7 @@ test('the browser’s own print command follows what is open',async({page})=>{
  await expect(report).not.toContainText('inside their limits');
  await page.emulateMedia({media:null});
  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
- await expect(page).toHaveTitle('Demo | Onesa Robot');
+ await expect(page).toHaveTitle('Robot inspection demo | Onesa Robot');
 
  // A plan that waits for approval has no report, so the page itself is printed.
  await page.getByRole('button',{name:'Generate inspection plan'}).click();

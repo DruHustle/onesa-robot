@@ -1,6 +1,6 @@
 # Engineering changelog
 
-## 2027-01-01 — Printable inspection report — unreleased
+## 2027-01-01 — Printable inspection report and a demo people can find — unreleased
 
 The API, sign-in, approvals, Stop, the watchdog and the JSON export are unchanged.
 
@@ -20,6 +20,13 @@ The API, sign-in, approvals, Stop, the watchdog and the JSON export are unchange
   until a run or a humanoid motion has ended.
 - Returning to the console after another tab, or after a phone's print screen, opens the
   run that was open before instead of the newest one.
+
+**Search engines**
+- `/demo` may now be listed, with its own title, description and canonical address. The
+  console, the privacy page and the 404 page keep `noindex`.
+- `robots.txt` no longer blocks `/console`. A crawler that may not read the page never
+  sees its `noindex` and can still list the bare address. `/api/` stays blocked.
+- A small `sitemap.xml` names the product page and the demo.
 
 Release: frontend only. Publish the static files and `server.mjs` together, because an
 older server does not know `report.js` and the console would not start without it.

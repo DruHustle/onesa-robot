@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import {demoModules,demoPage} from '../scripts/demo-page.mjs';
+import {handler} from '../server.mjs';
 import {createSimulator} from '../public/demo-app/simulator.js';
 import {ago,humanoidCard,inspectionCard,robotCard} from '../public/overview.js';
 
@@ -34,6 +35,31 @@ test('the demo page is the console page without sign-in, passwords, API addresse
  assert.match(page,/<section id="administrator" hidden/);
  assert.throws(()=>demoPage(source.replace('id="reset-form"','id="reset"')),/Demo page: expected 1/);
  assert.throws(()=>demoPage(source.replace('</main>','<a href="/api/v1/status">x</a></main>')),/Demo page/);
+});
+
+test('search engines may list the product page and the demo, and nothing else',async()=>{
+ const pages=Object.fromEntries(await Promise.all(['index','demo','console','privacy','404'].map(async(name)=>[name,await read(`dist/${name}.html`)])));
+ for(const name of ['console','privacy','404'])assert.match(pages[name],/<meta name="robots" content="noindex,nofollow">/,name);
+ for(const name of ['index','demo'])assert.doesNotMatch(pages[name],/noindex|nofollow/,name);
+ assert.match(pages.demo,/<link rel="canonical" href="https:\/\/robot\.onesa\.eu\/demo">/);
+ assert.doesNotMatch(pages.console,/rel="canonical"/);
+ // The listing shows the demo's own words, not the console's.
+ const shown=(page)=>[page.match(/<title>([^<]+)<\/title>/)[1],page.match(/<meta name="description" content="([^"]+)">/)[1]];
+ assert.match(shown(pages.demo)[0],/demo \| Onesa Robot$/);
+ assert.match(shown(pages.demo)[1],/sample data.*No account needed\./);
+ assert.ok(shown(pages.demo)[1].length<=160);
+ for(const other of ['index','console'])for(const part of [0,1])assert.notEqual(shown(pages.demo)[part],shown(pages[other])[part]);
+ // A crawler must be able to read the console's "noindex", so robots.txt may not block it.
+ const robots=await read('dist/robots.txt');
+ assert.deepEqual(robots.match(/^(?:Dis)?[Aa]llow: .*$/gm),['Allow: /','Disallow: /api/']);
+ assert.match(robots,/^Sitemap: https:\/\/robot\.onesa\.eu\/sitemap\.xml$/m);
+ assert.deepEqual([...(await read('dist/sitemap.xml')).matchAll(/<loc>([^<]+)<\/loc>/g)].map(([,url])=>url),['https://robot.onesa.eu/','https://robot.onesa.eu/demo']);
+ // No response header may contradict the pages.
+ assert.doesNotMatch(await read('vercel.json')+await read('server.mjs'),/x-robots-tag/i);
+ const response={headers:{},setHeader(name,value){this.headers[name]=value;},writeHead(status){this.status=status;return this;},end(body){this.body=body;}};
+ await handler({url:'/sitemap.xml',method:'GET',headers:{}},response);
+ assert.equal(response.status,200);
+ assert.match(response.headers['Content-Type'],/^application\/xml/);
 });
 
 test('only the demo folder changes the data source, and the console cannot load it',async()=>{

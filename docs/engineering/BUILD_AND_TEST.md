@@ -347,7 +347,8 @@ is built from the console without sign-in or password fields, its modules are id
 to the console's, no call reaches the network, and the browser refuses the API from that
 page. The browser cases open it from the first page without a session, run an inspection
 to its report, use Stop, reset and a humanoid motion, reload, and confirm that a
-signed-in session and its workspace stay as they were.
+signed-in session and its workspace stay as they were. It also checks which pages search
+engines may list.
 
 `tests/report.test.mjs` and `tests/browser/report-print.spec.mjs` cover the report on
 paper. The unit cases print every scenario and every early end and require that only a
