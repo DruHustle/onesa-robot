@@ -88,12 +88,19 @@ framing. Longer honesty text stays verbatim behind "Learn more" disclosures.
 Robot opens with one picture, one headline and one action on web and mobile. This
 replaces the Pump P-101 line drawing as the first view.
 
-- **Artwork:** `public/opening/robot-*.webp` and `mobile/assets/opening.jpg` are
-  original Onesa renders of a software robot reading a pump gauge. They are
-  illustrations, not photographs and not a physical Onesa product. The mobile file is
-  the same render, moved up and faded so the headline stays clear of the robot. Provenance is in
+- **Artwork (since 2027-01-01):** `public/opening/robot-*.webp` and
+  `mobile/assets/opening.jpg` show a two-legged robot reading a pump gauge. They are
+  AI-generated for Onesa. They look like photographs, but show no real place, robot or
+  physical Onesa product, so the alt text starts with "Illustration:". The mobile file is
+  the upright picture on Robot's ink, moved down and faded at both ends, so the robot
+  stands between the logo and the headline. Provenance is in
   `public/opening/robot.provenance.json`. The page keeps "Under development" and
   "Software simulation only. No physical robot is connected." in the first view.
+- **Replacing the artwork:** use new file names, because browsers keep the old picture.
+  Update `public/index.html`, `public/console.html`, the file list in `server.mjs`, the
+  provenance hashes and the tests. The pictures have bright windows at the top and no
+  fade of their own; the shades in `public/theme.css` keep the text readable. Measure
+  the contrast again with every new picture.
 - **Shared component:** `public/opening.css` and `mobile/Opening.jsx` are the same
   files every Onesa product ships. Don't edit them here. Robot's colours and layout
   changes live in `public/theme.css` and `mobile/presentation.mjs`.

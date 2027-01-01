@@ -1,5 +1,20 @@
 # Engineering changelog
 
+## 2027-01-01 — Realistic opening pictures — unreleased
+
+Pictures and their placement only. Headlines, buttons, the demo, the console and the
+simulator are unchanged.
+
+- The product page, the console's sign-in page and the phone app's first screen now show
+  a two-legged robot at a pump gauge in pictures that look like photographs. They replace
+  the computer-graphics robot arm on wheels. The pictures are AI-generated for Onesa and
+  show no real robot or place; see `BRANDING.md`.
+- On wide screens the picture keeps its shape at the right edge, so the robot is visible
+  from head to foot. The page header has its own shade, because the picture has bright
+  windows behind the links.
+- The files have new names. Publish the frontend files and `server.mjs` together: an older
+  server does not know the new names. The phone part needs the next app build.
+
 ## 2027-01-01 — First sign-in as a viewer — unreleased
 
 Onesa Identity now gives people with a confirmed email address the viewer role when they

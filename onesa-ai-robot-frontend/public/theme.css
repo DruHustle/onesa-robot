@@ -84,6 +84,8 @@ summary:hover { text-decoration: underline; text-underline-offset: .25em; }
 /* Opening view: the shared component plus Robot's header, badge and two-tone headline. */
 .opening-page { position: relative; }
 .opening-page .site-header { position: absolute; inset: 0 0 auto; z-index: 2; padding-block: clamp(1rem, 2.4vw, 1.75rem); border: 0; background: none; }
+/* The picture has bright windows behind the links, so the header brings its own shade. */
+.opening-page .site-header::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -1.5rem; pointer-events: none; background: linear-gradient(color-mix(in srgb, var(--opening-ink) 55%, transparent) calc(100% - 4.5rem), transparent); }
 .opening-page .site-header :is(.onesa-lockup, nav a:not(.nav-action)) { color: var(--opening-text); }
 .opening-page .site-header .onesa-lockup-product { color: #a7f3e6; }
 .opening-page .site-header :focus-visible { outline-color: var(--opening-text); }
@@ -93,7 +95,18 @@ summary:hover { text-decoration: underline; text-underline-offset: .25em; }
 .opening-copy h1 { max-width: none; font-size: var(--opening-size); }
 .opening-copy h1 span { display: block; color: var(--opening-accent); }
 @media (min-width: 48rem) { .opening-copy h1 { max-width: 9.5ch; } }
+/* Wide windows keep the picture near its own 3:2 shape at the right edge, so the robot shows
+   from head to foot and the picture stays sharp. Its left edge fades into the ink. */
+@media (min-width: 64rem), (min-width: 48rem) and (orientation: landscape) {
+  .opening-art {
+    left: clamp(0px, 100% - min(150svh, 90rem), 36%);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 min(36%, 30rem));
+    mask-image: linear-gradient(90deg, transparent, #000 min(36%, 30rem));
+  }
+  .opening-art img { object-position: 68% 6%; }
+}
 @media (max-width: 47.99rem) {
+  .opening-art::after { background: linear-gradient(color-mix(in srgb, var(--opening-ink) 92%, transparent), color-mix(in srgb, var(--opening-ink) 62%, transparent) 14%, transparent 27%), linear-gradient(transparent 56%, var(--opening-ink) 96%); }
   .opening-copy h1 { max-width: none; font-size: clamp(min(1.625rem, 13vw), 9.3vw, 3.75rem); }
   .opening-copy .badge { margin-bottom: .875rem; }
 }
@@ -102,16 +115,16 @@ summary:hover { text-decoration: underline; text-underline-offset: .25em; }
   .opening { min-height: 100svh; }
   .opening::before { display: none; }
   .opening-art { bottom: auto; width: 100%; height: 74svh; }
-  .opening-art img { object-position: 50% 0; }
+  .opening-art img { object-position: 50% 18%; }
   .opening-art::after { content: ""; position: absolute; inset: 0 0 -1px; background: linear-gradient(color-mix(in srgb, var(--opening-ink) 92%, transparent), transparent 24%), linear-gradient(transparent 52%, var(--opening-ink) 94%); }
   .opening-copy { align-self: end; }
   .opening-copy h1 { max-width: none; font-size: clamp(3rem, 8.6vw, 5rem); }
 }
-/* Short phones: lift the artwork so the headline stands on solid ink. */
+/* Short phones: a lower picture, moved down so the robot's head clears the header. */
 @media (max-width: 47.99rem) and (max-height: 44rem) {
   .opening-art { max-height: 50svh; }
-  .opening-art img { object-position: 50% 45%; }
-  .opening-art::after { background: linear-gradient(color-mix(in srgb, var(--opening-ink) 92%, transparent), color-mix(in srgb, var(--opening-ink) 40%, transparent) 20%, transparent 36%), linear-gradient(transparent 34%, var(--opening-ink) 80%); }
+  .opening-art img { object-position: 50% .75rem; }
+  .opening-art::after { background: linear-gradient(var(--opening-ink) .75rem, color-mix(in srgb, var(--opening-ink) 55%, transparent) 25%, transparent 38%), linear-gradient(transparent 44%, var(--opening-ink) 86%); }
 }
 
 /* Shades that follow the words. They are sized in the text's own units, so contrast holds on
@@ -134,7 +147,15 @@ summary:hover { text-decoration: underline; text-underline-offset: .25em; }
 @media (max-height: 30rem) and (min-width: 30rem) {
   .opening .opening-copy::before { inset: -1.5rem 0 -1rem; width: auto; background: color-mix(in srgb, var(--opening-ink) 70%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 1.5rem); mask-image: linear-gradient(transparent, #000 1.5rem); }
 }
-@media (forced-colors: active) { .opening .opening-copy::before { display: none; } }
+/* Phones on their side: the robot's head stands between the logo and the links. */
+@media (max-height: 30rem) and (min-width: 30rem) and (max-width: 47.99rem) {
+  .opening-art img { object-position: 50% 16%; }
+  .opening .opening-copy::before { background: color-mix(in srgb, var(--opening-ink) 84%, transparent); }
+}
+@media (max-height: 30rem) and (min-width: 48rem) {
+  .opening .opening-copy::before { background: linear-gradient(90deg, color-mix(in srgb, var(--opening-ink) 70%, transparent) calc(var(--opening-gutter) + 30rem), transparent); }
+}
+@media (forced-colors: active) { .opening .opening-copy::before, .opening-page .site-header::before { display: none; } }
 
 /* Public sections */
 .product-shell { overflow-wrap: anywhere; }
@@ -428,7 +449,7 @@ th { color: var(--onesa-muted); font-size: .875rem; font-weight: 600; }
 .entry-visual { display: none; }
 [data-session="signed-out"] .entry-visual { display: block; position: relative; isolation: isolate; overflow: hidden; background: var(--opening-ink); color: var(--opening-text); }
 .entry-visual picture { position: absolute; inset: 0; z-index: -2; display: block; }
-.entry-visual img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.entry-visual img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
 .entry-copy { display: none; }
 [data-session="signed-out"] .site-header .secondary-nav, [data-session="signed-out"] .workspace-nav { display: none; }
 [data-session="signed-out"] #console { width: 100%; max-width: 30rem; margin: auto; padding: 1.5rem 1.25rem 2rem; }
@@ -452,10 +473,10 @@ th { color: var(--onesa-muted); font-size: .875rem; font-weight: 600; }
   [data-session="signed-out"] .entry-visual { display: grid; align-items: end; grid-column: 1; grid-row: 1 / 3; min-height: 100svh; }
   [data-session="signed-out"] main { display: grid; grid-column: 2; grid-row: 2; }
   [data-session="signed-out"] footer { grid-column: 1 / -1; }
-  /* The artwork ends in solid ink, so it can stop above the copy without a visible edge. */
+  /* The shade is solid ink where the picture ends, so the picture stops without a visible edge. */
   .entry-visual picture { bottom: 17%; }
-  .entry-visual img { object-position: 50% 100%; }
-  .entry-visual::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(transparent 45%, color-mix(in srgb, var(--opening-ink) 80%, transparent) 72%, var(--opening-ink) 84%); }
+  .entry-visual img { object-position: 50% 30%; }
+  .entry-visual::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(transparent 45%, color-mix(in srgb, var(--opening-ink) 80%, transparent) 70%, var(--opening-ink) 82%); }
   .entry-copy { display: block; padding: clamp(2rem, 4vw, 4rem); }
   .operator-shell .entry-copy p { margin: 1rem 0 0; color: var(--opening-soft); font-size: 1.125rem; }
   .operator-shell .entry-copy .entry-headline { max-width: 11ch; margin: 0; color: var(--opening-text); font-size: clamp(2.75rem, 4.4vw, 4.5rem); font-weight: 700; line-height: 1; letter-spacing: -.045em; }
@@ -505,7 +526,7 @@ th { color: var(--onesa-muted); font-size: .875rem; font-weight: 600; }
   .site-header nav, .hero-actions, .opening-actions, .toolbar, .workspace-nav, .entry-visual, button { display: none; }
   .opening { display: block; min-height: 0; padding: 5rem 24px 24px; background: none; }
   .opening, .opening-copy h1, .opening-copy h1 span, .opening-copy > :is(p, small), .opening-page .site-header .onesa-lockup, .opening-copy .badge { color: #000; }
-  .opening-art, .opening::before { display: none; }
+  .opening-art, .opening::before, .opening-page .site-header::before { display: none; }
   .section { padding: 24px; }
   .architecture-overview, .pilot-panel { display: block; background: none; color: #000; }
   .pilot-panel p { color: #333; }

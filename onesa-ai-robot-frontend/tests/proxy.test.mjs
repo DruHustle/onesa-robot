@@ -104,7 +104,7 @@ test('proxy preserves auth boundaries, strips unrelated secrets and rejects open
     assert.equal(image.status,200);assert.equal(image.headers.get('content-type'),'image/webp');
     assert.deepEqual(Buffer.from(await image.arrayBuffer()),await readFile('dist/images/'+shot+'-'+mode+'-'+size+'.webp'));
   }
-  for(const [file,type] of [['opening.css','text/css; charset=utf-8'],['fonts/onest-latin.woff2','font/woff2'],['fonts/onest-latin-ext.woff2','font/woff2'],['fonts/onest-OFL.txt','text/plain; charset=utf-8'],['opening/robot-1440.webp','image/webp'],['opening/robot-2200.webp','image/webp'],['opening/robot-portrait.webp','image/webp']]){
+  for(const [file,type] of [['opening.css','text/css; charset=utf-8'],['fonts/onest-latin.woff2','font/woff2'],['fonts/onest-latin-ext.woff2','font/woff2'],['fonts/onest-OFL.txt','text/plain; charset=utf-8'],['opening/robot-wide-1024.webp','image/webp'],['opening/robot-wide-1536.webp','image/webp'],['opening/robot-portrait-1024.webp','image/webp']]){
     const asset=await fetch('http://127.0.0.1:3439/'+file);
     assert.equal(asset.status,200,file);assert.equal(asset.headers.get('content-type'),type);
     assert.deepEqual(Buffer.from(await asset.arrayBuffer()),await readFile('dist/'+file));
