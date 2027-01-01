@@ -46,12 +46,13 @@ test('the button prints only the open report and leaves the console as it was',a
  await page.keyboard.press('Enter');
  const [print]=await page.evaluate(()=>window.printed);
  expect(print.title).toBe('Inspection report Pump P-101 5a9d3c10 | Onesa Robot');
- for(const words of ['Inspection report: Pump P-101','Simulation with sample data. No real machine was inspected','Completed. 1 finding needs a review.','Demo operator','Central European Standard Time','No, above the limit','The highest allowed value is 75 °C.','Run 5a9d3c10-0000-4000-8000-000000000118'])
+ for(const words of ['Inspection report: Pump P-101','Simulation with sample data. No real machine was inspected','Completed. 1 finding needs a review.','Demo operator','No, above the limit','The highest allowed value is 75 °C.','Run 5a9d3c10-0000-4000-8000-000000000118'])
   expect(print.text).toContain(words);
  expect(await consoleState(page)).toEqual(before);
  await expect(page.locator('#mission-print')).toBeFocused();
  await expect(page.locator(sheet)).toBeHidden();
  await expect(page.getByRole('button',{name:'Export inspection JSON'})).toBeVisible();
+ expect(print.text).toMatch(/Date and time\d+ \w+ \d{4} at [\d:]+ Central European (?:Standard|Summer) Time/); // By season.
 });
 
 for(const colorScheme of ['light','dark'])test(`a report printed from a ${colorScheme} console is dark text on white paper and fits the sheet`,async({page,browserName})=>{
