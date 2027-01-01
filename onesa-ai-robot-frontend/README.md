@@ -41,6 +41,9 @@ the browser's own print command produce. `paperReport` decides every sentence an
 no browser, so `tests/report.test.mjs` can check each ending. The page is built when
 printing starts, shown only by the print rules at the end of `public/theme.css`, and
 removed at sign-out. It uses the record the console already holds and sends no request.
+Phones hide the page behind their print screen, so `inspection.js` keeps an unchanged
+session's view when the page returns. Without a `beforeprint` event soon after the button,
+the console says that this browser could not print.
 
 ## Console access
 

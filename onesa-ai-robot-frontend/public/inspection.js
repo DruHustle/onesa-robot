@@ -22,6 +22,8 @@ const outcome = {
 const instant = (value) =>
   new Date(value * 1000).toLocaleString(undefined, { timeZoneName: "short" });
 const APPROVAL_WINDOW_SECONDS = 15;
+const notPrinted =
+  "This browser could not print the report. Open this page in Safari or Chrome.";
 const label = (text) => {
   const value = title(text);
   return value.charAt(0).toUpperCase() + value.slice(1);
@@ -103,7 +105,7 @@ export function createInspection(client, { run, notice }) {
     lastActive = null,
     historySignature = "",
     selected = "",
-    returning = "",
+    session = "",
     humanoidMoving = false,
     playing = false,
     frame = 0,
@@ -143,15 +145,20 @@ export function createInspection(client, { run, notice }) {
   const scenarioName = (id) =>
     catalog?.scenarios.find((item) => item.id === id)?.label || label(id);
   // Paper shows the report this person has open. Without one it shows the page.
-  const printer = createReportPrinter(() =>
-    authenticated && detail && !$("mission-report").hidden
-      ? paperReport(detail, {
-          // Runs are listed only for the person who planned and approved them.
-          operator: client.operatorName,
-          scenario: scenarioName(detail.record.plan.scenario),
-          causes: interruptions,
-        })
-      : null,
+  const printer = createReportPrinter(
+    () =>
+      authenticated && detail && !$("mission-report").hidden
+        ? paperReport(detail, {
+            // Runs are listed only for the person who planned and approved them.
+            operator: client.operatorName,
+            scenario: scenarioName(detail.record.plan.scenario),
+            causes: interruptions,
+          })
+        : null,
+    (refused) => {
+      if (refused) notice(notPrinted);
+      else if ($("notice").textContent === notPrinted) notice("");
+    },
   );
   function pause() {
     playing = playWhenVisible = false;
@@ -165,7 +172,7 @@ export function createInspection(client, { run, notice }) {
     missions = [];
     tasks = [];
     replaying = false;
-    selected = returning = "";
+    selected = session = "";
     humanoidMoving = false;
     reading = false;
     lastHistory = 0;
@@ -591,12 +598,7 @@ export function createInspection(client, { run, notice }) {
       root.replaceChildren(...items.slice(0, 6), older);
     } else root.replaceChildren(...(items.length ? items : [node("li", "No inspection runs yet. Create your first supervised run above.")]));
     if (focused) root.querySelector(`[data-mission="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
-    if (!selected && list.missions.length) {
-      const { id } =
-        list.missions.find((item) => item.id === returning) || list.missions[0];
-      returning = "";
-      await open(id);
-    }
+    if (!selected && list.missions.length) await open(list.missions[0].id);
   }
   // Seconds since the plan was created. The server enforces the window; this
   // only guides the page. If this device's clock is clearly out of step with
@@ -787,8 +789,6 @@ export function createInspection(client, { run, notice }) {
         "Inspection cancelled; review the recorded result.",
       );
   });
-  // Some browsers inside other apps cannot print.
-  $("mission-print").hidden = typeof window.print !== "function";
   $("mission-print").addEventListener("click", () => {
     if (!detail) return;
     // The print window holds this page still. Supervision would be lost, and the
@@ -886,11 +886,19 @@ export function createInspection(client, { run, notice }) {
     refresh,
     reset,
     authenticate() {
-      // A phone's print screen hides this page, like another tab does. Coming back
-      // reads everything again and keeps the run that was open.
-      const kept = selected;
+      // A phone's print screen hides this page, like another tab does. The same
+      // session finds it as it was: open run, replay position, focus and place. The
+      // next observation reads the list and an unfinished run again. Leaving has
+      // ended any humanoid motion. Another session starts with an empty page.
+      if (authenticated && session === client.csrf) {
+        epoch++;
+        reading = humanoidMoving = false;
+        lastHistory = 0;
+        overview.resume();
+        return;
+      }
       reset();
-      returning = kept;
+      session = client.csrf;
       authenticated = true;
     },
     stale() {

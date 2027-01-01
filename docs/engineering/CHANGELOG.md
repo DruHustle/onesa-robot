@@ -18,8 +18,11 @@ The API, sign-in, approvals, Stop, the watchdog and the JSON export are unchange
   confirmed, and a machine sensor value that cannot be relied on is marked.
 - Printing holds the page still, which would end supervision. The button therefore waits
   until a run or a humanoid motion has ended.
-- Returning to the console after another tab, or after a phone's print screen, opens the
-  run that was open before instead of the newest one.
+- A browser inside another app may have no print window. The console then says so and
+  names Safari and Chrome.
+- Returning to the console after another tab, or after a phone's print screen, finds it as
+  it was: the open run, replay position, focus and place on the page. Until now it opened
+  the newest run. A different session still starts with an empty page.
 
 **Search engines**
 - `/demo` may now be listed, with its own title, description and canonical address. The

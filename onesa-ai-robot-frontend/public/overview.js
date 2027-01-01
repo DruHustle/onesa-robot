@@ -416,6 +416,11 @@ export function createOverview(client, { openRecord }) {
         render();
       }, CONTACT_GAP);
     },
+    // Leaving the page cancels its reads, so the humanoid is read again at once.
+    resume() {
+      epoch++;
+      lastRead = -Infinity;
+    },
     reset() {
       epoch++;
       clearTimeout(gap);

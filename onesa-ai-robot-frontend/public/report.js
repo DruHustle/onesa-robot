@@ -292,12 +292,19 @@ function paper(content) {
   return sheet;
 }
 
-/** Prints the open report instead of the console. `open` returns its text or null. */
-export function createReportPrinter(open) {
+// Long enough for a slow phone to open its print screen after the button.
+const PRINT_START_MS = 1500;
+
+/** Prints the open report instead of the console. `open` returns its text or null.
+ *  `refused` is told true when the browser did not start to print, and otherwise false. */
+export function createReportPrinter(open, refused) {
   const root = document.documentElement;
-  let before = null;
+  let before = null,
+    started = false,
+    waiting = 0;
   const place = (left, top) => window.scrollTo({ left, top, behavior: "instant" });
   function clear() {
+    clearTimeout(waiting);
     document.getElementById("print-report")?.remove();
     root.classList.remove("prints-report");
   }
@@ -312,6 +319,8 @@ export function createReportPrinter(open) {
     return content;
   }
   function begin() {
+    started = true;
+    refused(false);
     // The browser hides the console on paper, which can drop its focus and position.
     const now = {
       title: document.title,
@@ -341,7 +350,15 @@ export function createReportPrinter(open) {
     clear,
     print() {
       prepare();
-      window.print();
+      refused(false);
+      started = false;
+      window.print?.();
+      // Browsers inside other apps have no print command, or one that does nothing.
+      // A print screen that covers this page is a start as well.
+      if (!started)
+        waiting = setTimeout(() => {
+          if (!document.hidden) refused(true);
+        }, PRINT_START_MS);
     },
   };
 }

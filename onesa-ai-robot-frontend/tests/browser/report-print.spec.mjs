@@ -26,6 +26,10 @@ async function openDemo(page,outcome){
  await page.locator('#inspection-history button').filter({hasText:outcome}).first().click();
  await expect(page.locator('#mission-title')).toBeFocused();
 }
+const setHidden=(page,hidden)=>page.evaluate((value)=>{
+ Object.defineProperty(document,'hidden',{configurable:true,get:()=>value});
+ document.dispatchEvent(new Event('visibilitychange'));
+},hidden);
 const visiblePage=(page)=>page.evaluate(()=>[...document.body.children].filter((item)=>getComputedStyle(item).display!=='none').map((item)=>item.id||item.tagName));
 /** What a person can see and use, to compare the console before and after printing. */
 const consoleState=(page)=>page.evaluate(()=>({
@@ -48,11 +52,11 @@ test('the button prints only the open report and leaves the console as it was',a
  expect(print.title).toBe('Inspection report Pump P-101 5a9d3c10 | Onesa Robot');
  for(const words of ['Inspection report: Pump P-101','Simulation with sample data. No real machine was inspected','Completed. 1 finding needs a review.','Demo operator','No, above the limit','The highest allowed value is 75 °C.','Run 5a9d3c10-0000-4000-8000-000000000118'])
   expect(print.text).toContain(words);
+ expect(print.text).toMatch(/Date and time\d+ \w+ \d{4} at [\d:]+ Central European (?:Standard|Summer) Time/); // By season.
  expect(await consoleState(page)).toEqual(before);
  await expect(page.locator('#mission-print')).toBeFocused();
  await expect(page.locator(sheet)).toBeHidden();
  await expect(page.getByRole('button',{name:'Export inspection JSON'})).toBeVisible();
- expect(print.text).toMatch(/Date and time\d+ \w+ \d{4} at [\d:]+ Central European (?:Standard|Summer) Time/); // By season.
 });
 
 for(const colorScheme of ['light','dark'])test(`a report printed from a ${colorScheme} console is dark text on white paper and fits the sheet`,async({page,browserName})=>{
@@ -154,26 +158,82 @@ test('a run in progress is not interrupted by printing and never prints as finis
  expect((await page.evaluate(()=>window.printed)).at(-1).text).toContain('Completed. All readings are inside their limits.');
 });
 
-test('a phone’s print screen hides the page, and the same report is open afterwards',async({page})=>{
+test('a browser that cannot print says so, and only then',async({page})=>{
+ const message='This browser could not print the report. Open this page in Safari or Chrome.';
+ const notice=page.locator('#notice'),button=page.locator('#mission-print');
+ await watchPrinting(page);
+ await openDemo(page);
+ await button.click();
+ await page.waitForTimeout(1800);
+ await expect(notice).not.toContainText('could not print');
+ // Browsers inside other apps have a print command that does nothing.
+ await page.evaluate(()=>{window.print=()=>{};});
+ await button.click();
+ await expect(notice).toHaveText(message);
+ await expect(page.locator('#notice-toast')).toBeInViewport(); // The button is far below the notice.
+ // A slow print screen opens after all.
+ await page.evaluate(()=>window.dispatchEvent(new Event('beforeprint')));
+ await expect(notice).toBeEmpty();
+ await expect(page.locator('#notice-toast')).toBeHidden();
+ await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+ // A print screen that covers the page is no failure.
+ await button.click();
+ await setHidden(page,true);
+ await page.waitForTimeout(1800);
+ await setHidden(page,false);
+ await expect(page.locator('#mission-readiness')).toContainText('Ready');
+ await expect(notice).not.toContainText('could not print');
+ // Or they have no such command.
+ await page.evaluate(()=>{window.print=undefined;});
+ await expect(button).toBeVisible();
+ await button.click();
+ await expect(notice).toHaveText(message);
+});
+
+test('a phone’s print screen hides the page, and the console is as it was afterwards',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.emulateMedia({reducedMotion:'reduce'});
  await openDemo(page,'Interrupted');
- const show=(hidden)=>page.evaluate((value)=>{
-  Object.defineProperty(document,'hidden',{configurable:true,get:()=>value});
-  document.dispatchEvent(new Event('visibilitychange'));
- },hidden);
+ await page.locator('#mission-scenario').selectOption('stale');
+ await page.locator('#replay-time').fill('1');
+ await page.locator('#mission-print').focus();
+ const before=await consoleState(page);
+ expect(before).toMatchObject({focus:'mission-print',replay:'1'});
+ expect(before.top).toBeGreaterThan(0);
+ // The page reads everything again after it returns, so look when that is done and once more later.
+ const same=async()=>{
+  await expect(page.locator('#mission-readiness')).toContainText('Ready');
+  expect(await consoleState(page)).toEqual(before);
+  await page.waitForTimeout(700);
+  expect(await consoleState(page)).toEqual(before);
+  await expect(page.locator('#mission-reference')).toContainText('e6047d19');
+  await expect(page.locator('#mission-scenario')).toHaveValue('stale');
+ };
  await page.evaluate(()=>{window.dispatchEvent(new Event('beforeprint'));window.dispatchEvent(new Event('afterprint'));});
- await show(true);
+ await setHidden(page,true);
  // Phones draw the paper while the page is hidden, and again when the paper size changes.
  await page.evaluate(()=>window.dispatchEvent(new Event('beforeprint')));
  await expect(page.locator(sheet)).toContainText('Stopped before the end. There is no result.');
  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
- await show(false);
- await expect(page.locator('#mission-reference')).toContainText('e6047d19');
- await expect(page.locator('#mission-outcome')).toHaveText('Interrupted · not completed');
+ await setHidden(page,false);
+ await same();
+ // Leaving again at any moment of the return changes nothing either.
+ await page.evaluate(async()=>{
+  for(let turns=0;turns<80;turns++){
+   for(const hidden of [true,false]){
+    Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
+    document.dispatchEvent(new Event('visibilitychange'));
+   }
+   for(let turn=0;turn<turns;turn++)await null;
+  }
+ });
+ await same();
 });
 
 test('the signed-in console prints its report, and nothing of it after sign-out',async({page})=>{
  test.slow(); // Real inspection time.
  const password=process.env.ROBOT_TEST_PASSWORD||'browser-test-operator-only',operator=process.env.ROBOT_TEST_OPERATOR||'operator';
+ await page.emulateMedia({reducedMotion:'reduce'});
  await watchPrinting(page);
  await page.goto('/console');
  await page.evaluate(()=>window.print());
@@ -192,6 +252,14 @@ test('the signed-in console prints its report, and nothing of it after sign-out'
  await page.locator('#mission-password').fill(password);
  await page.locator('#mission-approve-submit').click();
  await expect(page.locator('#mission-outcome')).toHaveText('Completed · findings to review',{timeout:15000});
+ // The same session finds the console as it was after the page was hidden.
+ await page.locator('#replay-time').fill('1');
+ await page.locator('#mission-print').focus();
+ const before=await consoleState(page);
+ for(let time=0;time<2;time++){await setHidden(page,true);await setHidden(page,false);}
+ await expect(page.locator('#mission-readiness')).toContainText('Ready');
+ await page.waitForTimeout(700);
+ expect(await consoleState(page)).toEqual(before);
  const requests=[];
  page.on('request',(request)=>{if(request.method()==='POST'&&!request.url().endsWith('/heartbeat'))requests.push(request.url());});
  await page.locator('#mission-print').click();
@@ -199,6 +267,20 @@ test('the signed-in console prints its report, and nothing of it after sign-out'
  for(const words of ['Completed. 3 findings need a review.','Approved by'+operator,'(too old)','Yes, but not confirmed','Simulation with sample data.'])expect(print.text).toContain(words);
  expect(print.text).not.toContain('inside their limits');
  expect(requests).toEqual([]);
+ // Somebody else who signed in meanwhile sees and prints nothing of this report.
+ await page.route('**/api/v1/auth/me',(route)=>route.fulfill({json:{csrf:'another-session',name:'Somebody else',role:'viewer',authentication_method:'operator'}}));
+ await page.route('**/api/v1/missions',(route)=>route.fulfill({json:{missions:[]}}));
+ await page.route('**/api/v1/heartbeat',(route)=>route.fulfill({json:{status:'received',physical_actuation:false}}));
+ await setHidden(page,true);
+ await setHidden(page,false);
+ await expect(page.locator('#mission-detail')).toBeHidden();
+ await expect(page.locator('#mission-readings')).toBeEmpty();
+ await page.evaluate(()=>window.print());
+ expect((await page.evaluate(()=>window.printed)).at(-1).text).toBeNull();
+ await page.unrouteAll({behavior:'wait'});
+ await setHidden(page,true);
+ await setHidden(page,false);
+ await expect(page.locator('#mission-outcome')).toHaveText('Completed · findings to review');
  await page.locator('#logout').click();
  await expect(page.locator('#operator')).toBeHidden();
  await expect(page.locator(sheet)).toHaveCount(0);

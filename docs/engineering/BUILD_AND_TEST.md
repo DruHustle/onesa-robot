@@ -354,10 +354,12 @@ engines may list.
 paper. The unit cases print every scenario and every early end and require that only a
 completed run without findings says that all readings are inside their limits. The
 browser cases check that only the report is on the paper, in dark text on white and
-inside A4 and US Letter, that the console keeps its focus, place, title and open run
-afterwards, that printing waits for a run in progress, and that nothing is left after
-sign-out. Chromium also writes real one-page PDFs. Tests cannot open a print window, so
-check the real one by hand in Chrome, Safari and on a phone before a release.
+inside A4 and US Letter, that the console keeps its focus, place, title, replay position
+and open run afterwards, also when a phone hides the page once or several times, that a
+browser that cannot print says so, that printing waits for a run in progress, and that
+nothing is left after sign-out or for another session. Chromium also writes real
+one-page PDFs. Tests cannot open a print window, so check the real one by hand in Chrome,
+Safari and on a phone before a release.
 
 `tests/browser/workflow-clarity.spec.mjs` checks the script-free 404 page in both
 appearances at 320 and 1440 pixels, the stated reason on a disabled plan button,
