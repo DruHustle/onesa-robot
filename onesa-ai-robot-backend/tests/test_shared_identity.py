@@ -599,6 +599,24 @@ def test_inspection_approval_records_actual_shared_mfa_and_stable_actor(environm
     assert event["detail"] == "Onesa MFA and explicit exact-plan approval"
 
 
+def test_viewers_leave_places_for_people_who_operate(environment):
+    app, client, issuer, _ = environment
+
+    def fill():
+        app.state.sim.db.executemany(
+            "INSERT INTO sessions VALUES (?,?,?,?)",
+            [(f"viewer-{n}", "csrf", time.time() + 600, f"viewer-{n}") for n in range(80)],
+        )
+        app.state.sim.db.commit()
+
+    client.portal.call(fill)
+    refused = finish(client, issuer, person(role="viewer"), start(client))
+    assert refused.headers["location"] == "/console?identity=failed"
+    assert client.get("/api/v1/auth/me").status_code == 401
+    sign_in(client, issuer, person())
+    assert client.post("/api/v1/stop").status_code == 200
+
+
 def test_global_admin_uses_existing_permission_guard_and_revocation(environment):
     app, client, issuer, _ = environment
     principal = person(admin=True)

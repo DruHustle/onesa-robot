@@ -1745,7 +1745,10 @@ def create_app(
             if replaced:
                 count -= 1
                 owned -= replaced["name"] == owner
-            if count >= 100 or owned >= 5:
+            # Everyone with a confirmed email can be a viewer, so viewers never fill
+            # the places that operators and administrators need to reach Stop.
+            limit = 80 if identity_role(principal) == "viewer" else 100
+            if count >= limit or owned >= 5:
                 raise identity.IdentityError("identity_busy", "Session limit reached", 429)
             token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
             # The provider refuses refreshes for administrators, whose access needs

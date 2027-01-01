@@ -98,7 +98,7 @@ test('viewer sees read-only guidance without an unavailable reset',async({page})
   await expect(page.locator('#reset-form')).toBeHidden();
   await expect(page.locator('#viewer-next-step')).toBeVisible();
   await expect(page.getByRole('link',{name:'open the demo'})).toHaveAttribute('href','/demo');
-  await expect(page.getByRole('link',{name:'request access'})).toHaveAttribute('href','https://account.onesa.eu/register?product=robot&platform=web&audience=admin');
+  await expect(page.getByRole('link',{name:'request access'})).toHaveAttribute('href','https://account.onesa.eu/access?product=robot&role=administrator');
   await expect(page.locator('#onesa-confirmation-note')).toBeHidden();
   expect(fixture.writes.filter(value=>value.path==='/api/v1/reset')).toEqual([]);
  }finally{await fixture.server.close();}

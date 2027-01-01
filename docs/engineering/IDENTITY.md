@@ -74,7 +74,7 @@ only single `code`, `state`, `error`, `error_description` and `iss` parameters, 
 a bounded total length. It only redirects to fixed local console outcomes. When the
 provider answers `access_denied`, Robot compares the description with two exact
 sentences and returns a fixed code: `email` (address not confirmed yet) or `access`
-(no Robot access). Any other text, such as a cancelled sign-in, becomes `failed` on the
+(no Robot access, or an unconfirmed address more than five minutes after the password). Any other text, such as a cancelled sign-in, becomes `failed` on the
 web and `cancelled` in the phone app. Provider text is never shown, logged or put into
 an address. The
 gateway preserves the narrow query/cookie allowance on these identity routes and
