@@ -409,7 +409,8 @@ controller readiness and physical-operation guards are unchanged.
 
 The build backend and development lock pin setuptools 84.1.0 for
 [GHSA-xmj3-9gf7-h52w](https://github.com/advisories/GHSA-xmj3-9gf7-h52w), and the
-development lock pins filelock 4.2.1 for its six reported advisories. Official PyPI
+development lock pins filelock 4.3.0, which is outside every filelock
+advisory in GitHub's database on 1 January 2027. Official PyPI
 wheel/source hashes and MIT provenance were verified for both updates. The isolated
 wheel build, full backend tests and both dependency-lock audits must pass before
 promotion. Runtime dependency pins are unchanged.
