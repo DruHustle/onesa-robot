@@ -39,6 +39,45 @@ const consoleState=(page)=>page.evaluate(()=>({
  open:[...document.querySelectorAll('details')].map(({open})=>open),
 }));
 
+const password=process.env.ROBOT_TEST_PASSWORD||'browser-test-operator-only',operator=process.env.ROBOT_TEST_OPERATOR||'operator';
+/** Signs in on the open console and makes the simulator ready for a plan. */
+async function signIn(page){
+ await page.locator('#name').fill(operator);
+ await page.locator('#password').fill(password);
+ await page.locator('#login-submit').click();
+ await expect(page.locator('#operator')).toBeVisible({timeout:30000});
+ await page.locator('#stop').click();
+ await expect(page.locator('#reset-form')).toBeVisible();
+ await page.locator('#reset-password').fill(password);
+ await page.locator('#reset-submit').click();
+ await expect(page.locator('#mission-submit')).toBeEnabled();
+}
+/** Leaves the page while the answer to one request is on its way, and returns. */
+async function leaveDuring(page,method,url,start){
+ const asked=Promise.withResolvers(),left=Promise.withResolvers();
+ await page.route(url,async(route)=>{
+  if(route.request().method()!==method)return route.fallback();
+  const response=await route.fetch(); // The server has done its part.
+  asked.resolve();
+  await left.promise;
+  await route.fulfill({response}).catch(()=>{}); // Nobody waits for it any more.
+ });
+ await start();
+ await asked.promise;
+ await setHidden(page,true);
+ left.resolve();
+ await page.unroute(url);
+ await setHidden(page,false);
+}
+/** A cancelled plan is the quickest run to open. */
+async function cancelledPlan(page){
+ await page.locator('#mission-submit').click();
+ await expect(page.locator('#mission-approval')).toBeVisible();
+ await page.locator('#mission-cancel').click();
+ await expect(page.locator('#mission-approval')).toBeHidden();
+ return page.locator('#mission-reference').textContent();
+}
+
 test('the button prints only the open report and leaves the console as it was',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await watchPrinting(page);
@@ -232,21 +271,12 @@ test('a phone’s print screen hides the page, and the console is as it was afte
 
 test('the signed-in console prints its report, and nothing of it after sign-out',async({page})=>{
  test.slow(); // Real inspection time.
- const password=process.env.ROBOT_TEST_PASSWORD||'browser-test-operator-only',operator=process.env.ROBOT_TEST_OPERATOR||'operator';
  await page.emulateMedia({reducedMotion:'reduce'});
  await watchPrinting(page);
  await page.goto('/console');
  await page.evaluate(()=>window.print());
  expect((await page.evaluate(()=>window.printed))[0].text).toBeNull();
- await page.locator('#name').fill(operator);
- await page.locator('#password').fill(password);
- await page.locator('#login-submit').click();
- await expect(page.locator('#operator')).toBeVisible({timeout:30000});
- await page.locator('#stop').click();
- await expect(page.locator('#reset-form')).toBeVisible();
- await page.locator('#reset-password').fill(password);
- await page.locator('#reset-submit').click();
- await expect(page.locator('#mission-submit')).toBeEnabled();
+ await signIn(page);
  await page.locator('#mission-scenario').selectOption('stale');
  await page.locator('#mission-submit').click();
  await page.locator('#mission-password').fill(password);
@@ -286,4 +316,24 @@ test('the signed-in console prints its report, and nothing of it after sign-out'
  await expect(page.locator(sheet)).toHaveCount(0);
  await page.evaluate(()=>window.print());
  expect((await page.evaluate(()=>window.printed)).at(-1).text).toBeNull();
+});
+
+test('leaving while the first report loads still opens it on return',async({page})=>{
+ await page.goto('/console');
+ await signIn(page);
+ const newest=await cancelledPlan(page);
+ await leaveDuring(page,'GET',/\/api\/v1\/missions\/[a-f0-9-]{36}$/,()=>page.goto('/console'));
+ await expect(page.locator('#mission-reference')).toHaveText(newest);
+ await expect(page.locator('#mission-empty')).toBeHidden();
+});
+
+test('a plan whose answer was lost by leaving opens for approval on return',async({page})=>{
+ await page.goto('/console');
+ await signIn(page);
+ const before=await cancelledPlan(page);
+ await expect(page.locator('#mission-submit')).toBeEnabled();
+ await leaveDuring(page,'POST',/\/api\/v1\/missions$/,()=>page.locator('#mission-submit').click());
+ await expect(page.locator('#mission-approval')).toBeVisible();
+ await expect(page.locator('#mission-reference')).not.toHaveText(before);
+ await expect(page.locator('#mission-approve-submit')).toBeEnabled();
 });

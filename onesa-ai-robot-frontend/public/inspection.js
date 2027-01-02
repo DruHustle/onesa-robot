@@ -728,17 +728,26 @@ export function createInspection(client, { run, notice }) {
   }
   $("mission-form").addEventListener("submit", (event) => {
     event.preventDefault();
-    const current = epoch;
+    const current = epoch,
+      leaving = client.pending.signal;
     run(
       async () => {
-        const value = await client.planMission({
-          command_id: crypto.randomUUID(),
-          asset_id: $("mission-asset").value,
-          robot_profile_id: $("mission-profile").value,
-          scenario: $("mission-scenario").value,
-          seed: Number($("mission-seed").value),
-          context_id: context?.id || null,
-        });
+        const value = await client
+          .planMission({
+            command_id: crypto.randomUUID(),
+            asset_id: $("mission-asset").value,
+            robot_profile_id: $("mission-profile").value,
+            scenario: $("mission-scenario").value,
+            seed: Number($("mission-seed").value),
+            context_id: context?.id || null,
+          })
+          .catch((error) => {
+            // Leaving the page loses the answer, but the plan may wait for approval.
+            // No run stays selected then, so the return opens the newest one. Stop
+            // also ends this request, but the page stays as it is.
+            if (leaving.aborted && !client.supervisionPaused) selected = "";
+            throw error;
+          });
         if (current !== epoch || !authenticated) return;
         pause();
         detail = value;
@@ -894,6 +903,8 @@ export function createInspection(client, { run, notice }) {
         epoch++;
         reading = humanoidMoving = false;
         lastHistory = 0;
+        // Without a selected run, the next list opens the newest one, changed or not.
+        if (!selected) historySignature = "";
         overview.resume();
         return;
       }

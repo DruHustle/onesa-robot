@@ -22,7 +22,8 @@ The API, sign-in, approvals, Stop, the watchdog and the JSON export are unchange
   names Safari and Chrome.
 - Returning to the console after another tab, or after a phone's print screen, finds it as
   it was: the open run, replay position, focus and place on the page. Until now it opened
-  the newest run. A different session still starts with an empty page.
+  the newest run. It still does when no run is open yet, and when the page was left while
+  a new plan was being made. A different session still starts with an empty page.
 
 **Search engines**
 - `/demo` may now be listed, with its own title, description and canonical address. The
