@@ -1,4 +1,7 @@
+# The console asks not to be listed on its own page. A crawler only learns that when it
+# may read the page, so the console is not blocked here.
 User-agent: *
 Allow: /
-Disallow: /console
 Disallow: /api/
+
+Sitemap: https://robot.onesa.eu/sitemap.xml

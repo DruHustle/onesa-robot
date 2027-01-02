@@ -3,7 +3,7 @@ import {spawnSync} from 'node:child_process';
 import {packageAssets} from './nvidia-assets.mjs';
 import {robotLockup} from './brand-lockup.mjs';
 import {demoModules,demoPage} from './demo-page.mjs';
-for(const path of ['server.mjs','public/app.js','public/inspection.js','public/overview.js','public/humanoid.js','public/nvidia-library.js','public/nvidia-assets.js','public/demo-app/client.js','public/demo-app/simulator.js','public/demo-app/reference.js','public/demo-app/page.js']) {const result=spawnSync(process.execPath,['--check',path],{stdio:'inherit'});if(result.status)process.exit(result.status);}
+for(const path of ['server.mjs','public/app.js','public/inspection.js','public/overview.js','public/report.js','public/humanoid.js','public/nvidia-library.js','public/nvidia-assets.js','public/demo-app/client.js','public/demo-app/simulator.js','public/demo-app/reference.js','public/demo-app/page.js']) {const result=spawnSync(process.execPath,['--check',path],{stdio:'inherit'});if(result.status)process.exit(result.status);}
 const pages=await Promise.all(['index.html','console.html','privacy.html','404.html'].map(file=>readFile('public/'+file,'utf8')));
 const html=pages.join('\n');
 const company=JSON.parse(await readFile('public/company.json','utf8'));

@@ -44,7 +44,7 @@ test('a visitor opens the demo, inspects the pump and reads the report without a
  await page.goto('/');
  await page.getByRole('link',{name:'Explore the demo',exact:true}).click();
  await expect(page).toHaveURL(/\/demo$/);
- await expect(page).toHaveTitle('Demo | Onesa Robot');
+ await expect(page).toHaveTitle('Robot inspection demo | Onesa Robot');
  await expect(page.getByText('Demo with sample data')).toBeVisible();
  await expect(page.locator('#overview-attention')).toHaveText('2 things need your attention.');
  await expect(page.locator('#environment')).toHaveText('Sample data');

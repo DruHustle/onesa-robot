@@ -3,18 +3,20 @@
  *  The demo is the console itself: same markup, same modules, same styles. The build
  *  copies the console modules next to the demo's own data source, so nothing at run
  *  time decides between sample and real data. This file only removes what belongs to
- *  an account (sign-in forms, session, sign-out, imports) and adds the demo line.
+ *  an account (sign-in forms, session, sign-out, imports), adds the demo line and lets
+ *  search engines list the page. The console itself stays out of search results.
  *  Every change must match exactly once, so a console edit cannot silently break it.
  */
 
 /** Console modules copied unchanged into the demo folder. */
-export const demoModules = ['app.js', 'inspection.js', 'overview.js', 'humanoid.js'];
+export const demoModules = ['app.js', 'inspection.js', 'overview.js', 'report.js', 'humanoid.js'];
 
 // Only the packaged visual models may be fetched. The browser refuses any other
 // connection from this page, including every Robot API address, and any form post.
 // Both schemes are named because WebKit matches no address against a bare `*` host
 // that has a port or path. The response header still limits connections to this site.
 const policy = "connect-src https://*:*/models/nvidia/ http://*:*/models/nvidia/; form-action 'none'";
+const address = 'https://robot.onesa.eu/demo';
 const register = 'https://account.onesa.eu/register?product=robot&amp;platform=web&amp;audience=user';
 
 const bar = `<aside class="demo-bar" aria-label="Demo"><p>Demo with sample data</p><nav aria-label="Leave the demo"><a href="/">Back to start</a><a class="demo-sign-in" href="/console">Sign in</a></nav></aside>`;
@@ -35,8 +37,10 @@ export function demoPage(source) {
   };
 
   change('<meta charset="utf-8">', `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}">`);
-  change('<title>Operator Console | Onesa Robot</title>', '<title>Demo | Onesa Robot</title>');
-  change('content="Protected Onesa Robot operator and administrator interface."', 'content="Explore Onesa Robot with sample data. Plan a simulated inspection, watch it run and read its report. No account needed."');
+  // The same page also answers at /demo/ and /demo.html, so it names its one address.
+  change('<meta name="robots" content="noindex,nofollow">', `<link rel="canonical" href="${address}">`);
+  change('<title>Operator Console | Onesa Robot</title>', '<title>Robot inspection demo | Onesa Robot</title>');
+  change('content="Protected Onesa Robot operator and administrator interface."', 'content="Try Onesa Robot in your browser with sample data: plan a simulated pump inspection, approve it, watch it run and read the report. No account needed."');
   change('<link rel="stylesheet" href="/theme.css">', '<link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/demo-app/demo.css">');
   change('<script type="module" src="/app.js"></script><script type="module" src="/humanoid.js"></script>', '<script type="module" src="/demo-app/app.js"></script><script type="module" src="/demo-app/humanoid.js"></script><script type="module" src="/demo-app/page.js"></script>');
 

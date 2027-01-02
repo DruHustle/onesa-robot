@@ -85,8 +85,8 @@ with a synthetic operator account. Open `/console`, sign in and password-confirm
 Reset simulation stop. Select Pump P-101, the simulated inspector and a scenario;
 Generate inspection plan, review the five steps and provenance, then approve with
 your operator password within15seconds. Keep the page connected for the six-second
-run. Review findings and source timestamps, export JSON and scrub the read-only
-replay. Threshold/discrepancy findings mean a completed inspection; interrupted
+run. Review findings and source timestamps, print the report or export JSON, and scrub
+the read-only replay. Threshold/discrepancy findings mean a completed inspection; interrupted
 and timed-out runs explicitly require a new run after reset. Missing/stale/unit
 scenarios exercise unknown evidence. The display-only profile is unsupported.
 

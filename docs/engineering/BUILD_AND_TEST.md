@@ -347,7 +347,24 @@ is built from the console without sign-in or password fields, its modules are id
 to the console's, no call reaches the network, and the browser refuses the API from that
 page. The browser cases open it from the first page without a session, run an inspection
 to its report, use Stop, reset and a humanoid motion, reload, and confirm that a
-signed-in session and its workspace stay as they were.
+signed-in session and its workspace stay as they were. It also checks which pages search
+engines may list.
+
+`tests/report.test.mjs` and `tests/browser/report-print.spec.mjs` cover the report on
+paper. The unit cases print every scenario and every early end and require that only a
+completed run without findings says that all readings are inside their limits. The
+browser cases check that only the report is on the paper, in dark text on white and
+inside A4 and US Letter, that the console keeps its focus, place, title, replay position
+and open run afterwards, also when a phone hides the page once or several times, that the
+newest run opens when the page was left while the first report loaded or a plan was being
+made, that a browser that cannot print says so, that printing waits for a run in progress,
+and that nothing is left after sign-out or for another session. Chromium also writes real
+one-page PDFs. Tests cannot open a print window, so check the real one by hand in Chrome,
+Safari and on a phone before a release.
+
+`tests/browser/overview.spec.mjs` covers the Overview during real runs. One case keeps the
+last status of a run that has just ended, as a slow connection does, and requires that its
+replay works at once and survives the next status.
 
 `tests/browser/workflow-clarity.spec.mjs` checks the script-free 404 page in both
 appearances at 320 and 1440 pixels, the stated reason on a disabled plan button,
@@ -409,7 +426,8 @@ controller readiness and physical-operation guards are unchanged.
 
 The build backend and development lock pin setuptools 84.1.0 for
 [GHSA-xmj3-9gf7-h52w](https://github.com/advisories/GHSA-xmj3-9gf7-h52w), and the
-development lock pins filelock 4.2.1 for its six reported advisories. Official PyPI
+development lock pins filelock 4.4.2, which is outside every filelock advisory that its
+maintainers had published by 1 January 2027. Official PyPI
 wheel/source hashes and MIT provenance were verified for both updates. The isolated
 wheel build, full backend tests and both dependency-lock audits must pass before
 promotion. Runtime dependency pins are unchanged.

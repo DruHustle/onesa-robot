@@ -69,10 +69,10 @@ export async function handler(req, res) {
       return;
     }
     if (!['GET','HEAD'].includes(req.method)) {res.writeHead(405).end();return;}
-    const files = new Map([['/','index.html'],['/index.html','index.html'],['/console','console.html'],['/console/','console.html'],['/console.html','console.html'],['/demo','demo.html'],['/demo/','demo.html'],['/demo.html','demo.html'],['/privacy','privacy.html'],['/privacy/','privacy.html'],['/privacy.html','privacy.html'],['/onesa-foundation.css','onesa-foundation.css'],['/opening.css','opening.css'],['/theme.css','theme.css'],['/app.js','app.js'],['/inspection.js','inspection.js'],['/overview.js','overview.js'],['/humanoid.js','humanoid.js'],['/images/pump-inspection.svg','images/pump-inspection.svg'],['/client.js','client.js'],['/brand/onesa-orbit.png','brand/onesa-orbit.png'],['/robots.txt','robots.txt']]);
+    const files = new Map([['/','index.html'],['/index.html','index.html'],['/console','console.html'],['/console/','console.html'],['/console.html','console.html'],['/demo','demo.html'],['/demo/','demo.html'],['/demo.html','demo.html'],['/privacy','privacy.html'],['/privacy/','privacy.html'],['/privacy.html','privacy.html'],['/onesa-foundation.css','onesa-foundation.css'],['/opening.css','opening.css'],['/theme.css','theme.css'],['/app.js','app.js'],['/inspection.js','inspection.js'],['/overview.js','overview.js'],['/report.js','report.js'],['/humanoid.js','humanoid.js'],['/images/pump-inspection.svg','images/pump-inspection.svg'],['/client.js','client.js'],['/brand/onesa-orbit.png','brand/onesa-orbit.png'],['/robots.txt','robots.txt'],['/sitemap.xml','sitemap.xml']]);
     files.set('/favicon.ico','favicon.ico');
     // The public demo: console modules beside the sample-data client. No API route is involved.
-    for(const file of ['app.js','inspection.js','overview.js','humanoid.js','client.js','simulator.js','reference.js','page.js','demo.css'])files.set('/demo-app/'+file,'demo-app/'+file);
+    for(const file of ['app.js','inspection.js','overview.js','report.js','humanoid.js','client.js','simulator.js','reference.js','page.js','demo.css'])files.set('/demo-app/'+file,'demo-app/'+file);
     for(const file of ['fonts/onest-latin.woff2','fonts/onest-latin-ext.woff2','fonts/onest-OFL.txt','opening/robot-wide-1024.webp','opening/robot-wide-1536.webp','opening/robot-portrait-1024.webp'])files.set('/'+file,file);
     for(const width of [640,1280])files.set('/images/robot-concept-'+width+'.webp','images/robot-concept-'+width+'.webp');
     for(const mode of ['light','dark'])files.set('/images/robot-workspace-example-'+mode+'.png','images/robot-workspace-example-'+mode+'.png');
@@ -87,7 +87,7 @@ export async function handler(req, res) {
       return;
     }
     const body=await readFile(resolve(root,file));
-    const type={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8','.svg':'image/svg+xml','.ico':'image/vnd.microsoft.icon','.glb':'model/gltf-binary','.json':'application/json'}[extname(file)];
+    const type={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8','.svg':'image/svg+xml','.ico':'image/vnd.microsoft.icon','.glb':'model/gltf-binary','.json':'application/json','.xml':'application/xml; charset=utf-8'}[extname(file)];
     res.setHeader('Content-Type',type);res.setHeader('Cache-Control',file.endsWith('.glb')?'public, max-age=31536000, immutable':'no-cache');
     res.writeHead(200).end(req.method==='HEAD'?undefined:body);
   } catch (error) {

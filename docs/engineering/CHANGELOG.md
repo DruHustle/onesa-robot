@@ -1,5 +1,45 @@
 # Engineering changelog
 
+## 2027-01-01 — Printable inspection report and a demo people can find — unreleased
+
+The API, sign-in, approvals, Stop, the watchdog and the JSON export are unchanged.
+
+**Report on paper**
+- An open inspection report has a button "Print or save as PDF", in the console and in the
+  demo. It prints one clean page: the machine, date and time with the time zone, who
+  approved it, each reading with its limits, the findings in plain words and the result.
+  A box says that it is a simulation with sample data and that no real machine was
+  inspected. A dark console prints the same dark text on white paper.
+- The browser's own print command gives the same page while a report is open, and the
+  normal page otherwise.
+- Only a completed run with every reading inside its limits and no finding says so.
+  Interrupted, stopped, expired, failed and running inspections say that there is no
+  result. Missing, outdated and wrong-unit readings are named as not checked or not
+  confirmed, and a machine sensor value that cannot be relied on is marked.
+- Printing holds the page still, which would end supervision. The button therefore waits
+  until a run or a humanoid motion has ended.
+- A browser inside another app may have no print window. The console then says so and
+  names Safari and Chrome.
+- Returning to the console after another tab, or after a phone's print screen, finds it as
+  it was: the open run, replay position, focus and place on the page. Until now it opened
+  the newest run. It still does when no run is open yet, and when the page was left while
+  a new plan was being made. A different session still starts with an empty page.
+
+**Replay**
+- The replay of a run works as soon as its result is shown. Until now, a slider moved in
+  the moment before the next simulator status left the scene at the observed joint until
+  it was moved again, and "Play replay" said that a run was still in progress.
+
+**Search engines**
+- `/demo` may now be listed, with its own title, description and canonical address. The
+  console, the privacy page and the 404 page keep `noindex`.
+- `robots.txt` no longer blocks `/console`. A crawler that may not read the page never
+  sees its `noindex` and can still list the bare address. `/api/` stays blocked.
+- A small `sitemap.xml` names the product page and the demo.
+
+Release: frontend only. Publish the static files and `server.mjs` together, because an
+older server does not know `report.js` and the console would not start without it.
+
 ## 2027-01-01 — Realistic opening pictures — unreleased
 
 Pictures and their placement only. Headlines, buttons, the demo, the console and the

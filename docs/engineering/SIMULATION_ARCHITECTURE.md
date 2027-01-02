@@ -319,7 +319,9 @@ The native SVG scene illustrates the industrial task and observed/calculated joi
 position. It is not rigid-body physics, camera/OCR, learned inference or hardware.
 Terminal replay interpolates the same recorded bounded trajectory and displays
 recorded events; slider/play/pause operate entirely in the browser and issue no
-API request. Structured exports are authenticated and object-owned. Public pages
+API request. Structured exports are authenticated and object-owned. The printed report
+uses the record already shown, sends no request and always says that it is a simulation
+with sample data. Public pages
 are script-free, contain only original illustration/copy, and never read records.
 The console polls at500ms for active/pending tasks and3s when idle, suspends reads
 and replay when hidden, and pauses replay off-screen or for reduced motion.

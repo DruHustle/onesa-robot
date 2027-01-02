@@ -14,8 +14,8 @@ makes it, so there is no second set of screens to maintain and no runtime switch
   the sign-in forms, session, sign-out, asset import and password fields, and adds the
   "Demo with sample data" line. Each change must match exactly, so a console edit that
   breaks the demo fails the build.
-- The build copies `app.js`, `inspection.js`, `overview.js` and `humanoid.js` unchanged
-  into `dist/demo-app/`. Their `./client.js` import then finds
+- The build copies `app.js`, `inspection.js`, `overview.js`, `report.js` and `humanoid.js`
+  unchanged into `dist/demo-app/`. Their `./client.js` import then finds
   `public/demo-app/client.js`, which answers from `simulator.js` in memory. `/console`
   keeps loading `/client.js` and never loads anything from `demo-app`.
 - The page's own content policy allows connections only to the packaged reference
@@ -29,6 +29,21 @@ makes it, so there is no second set of screens to maintain and no runtime switch
 
 Changes last until the page is reloaded. An element with `data-demo-account="reason"`
 explains that the action needs an account and offers sign-in.
+
+Search engines may list `/` and `/demo`, which `public/sitemap.xml` names. The console
+says `noindex` on its own page; `public/robots.txt` does not block it, because a crawler
+must read the page to see that.
+
+## Report on paper
+
+`public/report.js` turns one recorded run into the page that "Print or save as PDF" and
+the browser's own print command produce. `paperReport` decides every sentence and needs
+no browser, so `tests/report.test.mjs` can check each ending. The page is built when
+printing starts, shown only by the print rules at the end of `public/theme.css`, and
+removed at sign-out. It uses the record the console already holds and sends no request.
+Phones hide the page behind their print screen, so `inspection.js` keeps an unchanged
+session's view when the page returns. Without a `beforeprint` event soon after the button,
+the console says that this browser could not print.
 
 ## Console access
 

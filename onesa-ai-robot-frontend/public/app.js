@@ -58,7 +58,7 @@ function signedOut({preserveInitialSignIn=false}={}) {setIdentitySession({});ins
 function setIdentitySession(session){
  identitySession=session.authentication_method==='onesa';canOperate=session.role!=='viewer';
  identityConfirmationExpires=Number(session.confirmation_expires_at)||0;
- client.authenticationMethod=identitySession?'onesa':'operator';client.canOperate=canOperate;client.confirmationExpires=identityConfirmationExpires;
+ client.operatorName=session.name||'';client.authenticationMethod=identitySession?'onesa':'operator';client.canOperate=canOperate;client.confirmationExpires=identityConfirmationExpires;
  if(byId('onesa-session'))byId('onesa-session').hidden=!identitySession;
  if(byId('onesa-session-role'))byId('onesa-session-role').textContent=identitySession?`${session.name} · ${session.global_administrator?'Onesa administrator · all applications':session.role==='administrator'?'Robot administrator':session.role==='viewer'?'Viewer · read only':'Robot operator'}`:'';
  if(byId('logout'))byId('logout').textContent=identitySession?'Sign out of Onesa':'Sign out';

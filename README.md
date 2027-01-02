@@ -14,7 +14,8 @@ so source naming changes do not require a service or data migration.
 
 The current source adds a supervised **Pump P-101 inspection**: versioned bounded
 planning and skills, exact-plan password approval, deterministic scenarios,
-traceable reports, owned JSON exports and command-free replay. Optional read-only
+traceable reports that print or save as PDF, owned JSON exports and command-free replay.
+Optional read-only
 AI asset-context file import stays disabled by default. Use the
 [local inspection demonstration](docs/engineering/ENGINEERING_ONBOARDING.md#demonstrate-an-industrial-inspection-locally).
 This source capability has separate CI/hosted release gates; the accepted production
