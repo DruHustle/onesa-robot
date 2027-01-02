@@ -362,6 +362,10 @@ and that nothing is left after sign-out or for another session. Chromium also wr
 one-page PDFs. Tests cannot open a print window, so check the real one by hand in Chrome,
 Safari and on a phone before a release.
 
+`tests/browser/overview.spec.mjs` covers the Overview during real runs. One case keeps the
+last status of a run that has just ended, as a slow connection does, and requires that its
+replay works at once and survives the next status.
+
 `tests/browser/workflow-clarity.spec.mjs` checks the script-free 404 page in both
 appearances at 320 and 1440 pixels, the stated reason on a disabled plan button,
 the sticky console status, the approval countdown and its expiry explanation

@@ -142,6 +142,11 @@ export function createInspection(client, { run, notice }) {
   const showOverview = () => {
     if (status) overview.update({ status, missions, tasks, detail, catalog });
   };
+  // The record of the open run can be finished a moment before the next status says
+  // so. Its arm rests by then, so that status no longer means a run in progress.
+  const runInProgress = () =>
+    Boolean(status?.active) &&
+    !(detail && terminal(detail.record) && status.active_task === detail.id);
   const scenarioName = (id) =>
     catalog?.scenarios.find((item) => item.id === id)?.label || label(id);
   // Paper shows the report this person has open. Without one it shows the page.
@@ -263,7 +268,7 @@ export function createInspection(client, { run, notice }) {
       pause();
       return;
     }
-    if (status?.active) {
+    if (runInProgress()) {
       notice("A run is in progress. Play the replay when it ends.");
       return;
     }
@@ -682,7 +687,7 @@ export function createInspection(client, { run, notice }) {
   async function refresh(value, journal = []) {
     status = value;
     tasks = journal;
-    if (status.active && replaying) {
+    if (runInProgress() && replaying) {
       pause();
       replaying = false;
     }
@@ -801,11 +806,12 @@ export function createInspection(client, { run, notice }) {
   $("mission-print").addEventListener("click", () => {
     if (!detail) return;
     // The print window holds this page still. Supervision would be lost, and the
-    // simulator would stop the work that is in progress. The record of this run can
-    // be finished a moment before the next status says so.
-    const ended = terminal(detail.record);
-    const busy = status?.active && !(ended && status.active_task === detail.id);
-    if (!ended || busy || (humanoidMoving && $("humanoid").open)) {
+    // simulator would stop the work that is in progress.
+    if (
+      !terminal(detail.record) ||
+      runInProgress() ||
+      (humanoidMoving && $("humanoid").open)
+    ) {
       notice("A run is in progress. Print the report when it ends.");
       return;
     }
@@ -869,7 +875,7 @@ export function createInspection(client, { run, notice }) {
   $("replay-time").addEventListener("input", () => {
     pause();
     // A live run keeps the scene; the recorded events still follow the slider.
-    replaying = !status?.active;
+    replaying = !runInProgress();
     replay();
   });
   $("replay-play").addEventListener("click", play);

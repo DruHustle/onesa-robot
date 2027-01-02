@@ -34,6 +34,18 @@ async function approve(page){
 async function finish(page){
  await expect(page.locator('#mission-outcome')).toHaveText('Completed · normal readings',{timeout:20000});
 }
+/** A status can be older than the record of a run that has just ended. This keeps the last
+ *  status of the active run until it is released, so the tests meet that moment every time. */
+async function keepActiveStatus(page){
+ const url='**/api/v1/status';
+ let active;
+ await page.route(url,async(route)=>{
+  const response=await route.fetch(),status=await response.json();
+  if(status.active)active=status;
+  await route.fulfill({json:active||status});
+ });
+ return ()=>page.unroute(url);
+}
 const inspection=(page,part)=>page.locator('#overview-inspection-'+part);
 const scene=(page)=>page.locator('#scene-position');
 
@@ -69,10 +81,23 @@ test('the overview follows the waiting and live inspection while an older record
 test('the scene shows the observed joint, and an old run only while it replays',async({page})=>{
  test.slow(); // One inspection and one joint movement.
  await signIn(page);
- await plan(page);await approve(page);await finish(page);
+ await plan(page);await approve(page);
+ const showCurrentStatus=await keepActiveStatus(page);
+ await finish(page);
  await expect(scene(page)).toHaveText('Observed joint: 0.1000 rad');
- const slider=page.locator('#replay-time');
+ const slider=page.locator('#replay-time'),play=page.locator('#replay-play');
+ // The record has ended, so its replay works at once, before the status says so too.
+ await expect(page.locator('#overview-robot-state')).toHaveText('Working');
  await slider.fill('0');
+ await expect(scene(page)).toContainText('Replay calculation');
+ await play.click();
+ await expect(play).toHaveText('Pause replay');
+ await slider.fill('0');
+ await expect(play).toHaveText('Play replay');
+ // Neither another old status nor the current one takes the replay away.
+ await page.waitForResponse('**/api/v1/status');
+ await showCurrentStatus();
+ await expect(page.locator('#overview-robot-state')).toHaveText('Ready');
  await expect(scene(page)).toContainText('Replay calculation');
 
  // A movement from Diagnostics takes the scene back although the finished run stays open.

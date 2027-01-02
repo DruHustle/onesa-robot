@@ -25,6 +25,11 @@ The API, sign-in, approvals, Stop, the watchdog and the JSON export are unchange
   the newest run. It still does when no run is open yet, and when the page was left while
   a new plan was being made. A different session still starts with an empty page.
 
+**Replay**
+- The replay of a run works as soon as its result is shown. Until now, a slider moved in
+  the moment before the next simulator status left the scene at the observed joint until
+  it was moved again, and "Play replay" said that a run was still in progress.
+
 **Search engines**
 - `/demo` may now be listed, with its own title, description and canonical address. The
   console, the privacy page and the 404 page keep `noindex`.

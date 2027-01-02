@@ -26,6 +26,12 @@ async function openDemo(page,outcome){
  await page.locator('#inspection-history button').filter({hasText:outcome}).first().click();
  await expect(page.locator('#mission-title')).toBeFocused();
 }
+/** Safari scrolls to a focused control a moment after it has the focus. Wait for that
+ *  before the place on the page is noted. */
+async function focusPrintButton(page){
+ await page.locator('#mission-print').focus();
+ await page.evaluate(()=>new Promise((resolve)=>setTimeout(()=>requestAnimationFrame(resolve))));
+}
 const setHidden=(page,hidden)=>page.evaluate((value)=>{
  Object.defineProperty(document,'hidden',{configurable:true,get:()=>value});
  document.dispatchEvent(new Event('visibilitychange'));
@@ -83,7 +89,7 @@ test('the button prints only the open report and leaves the console as it was',a
  await watchPrinting(page);
  await openDemo(page);
  await page.locator('#replay-time').fill('2');
- await page.locator('#mission-print').focus();
+ await focusPrintButton(page);
  const before=await consoleState(page);
  expect(before.top).toBeGreaterThan(0);
  await page.keyboard.press('Enter');
@@ -129,7 +135,7 @@ for(const colorScheme of ['light','dark'])test(`a report printed from a ${colorS
  await page.emulateMedia({media:null,colorScheme,reducedMotion:'reduce'});
  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
  await page.setViewportSize({width:1280,height:800});
- await page.locator('#mission-print').focus();
+ await focusPrintButton(page);
  const before=await consoleState(page);
  for(const [format,size] of [['A4','595'],['Letter','612']]){
   const pdf=(await page.pdf({format})).toString('latin1');
@@ -235,7 +241,7 @@ test('a phone’s print screen hides the page, and the console is as it was afte
  await openDemo(page,'Interrupted');
  await page.locator('#mission-scenario').selectOption('stale');
  await page.locator('#replay-time').fill('1');
- await page.locator('#mission-print').focus();
+ await focusPrintButton(page);
  const before=await consoleState(page);
  expect(before).toMatchObject({focus:'mission-print',replay:'1'});
  expect(before.top).toBeGreaterThan(0);
@@ -284,7 +290,7 @@ test('the signed-in console prints its report, and nothing of it after sign-out'
  await expect(page.locator('#mission-outcome')).toHaveText('Completed · findings to review',{timeout:15000});
  // The same session finds the console as it was after the page was hidden.
  await page.locator('#replay-time').fill('1');
- await page.locator('#mission-print').focus();
+ await focusPrintButton(page);
  const before=await consoleState(page);
  for(let time=0;time<2;time++){await setHidden(page,true);await setHidden(page,false);}
  await expect(page.locator('#mission-readiness')).toContainText('Ready');
